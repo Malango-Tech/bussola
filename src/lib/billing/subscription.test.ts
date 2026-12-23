@@ -175,3 +175,10 @@ describe("organizationForStoredCustomer", () => {
     expect(await billing.organizationForStoredCustomer("cus_nope")).toBeNull();
   });
 });
+
+describe("an organization that was deleted", () => {
+  it("ignores the cancellation Stripe reports afterwards", async () => {
+    await billing.applySubscription(stripeSubscription({ status: "canceled" }), "org_gone");
+    expect(await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.organizationId, "org_gone"))).toHaveLength(0);
+  });
+});

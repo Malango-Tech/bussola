@@ -2,6 +2,7 @@
 
 import { GridLayout, useContainerWidth, type Layout } from "react-grid-layout";
 import { GAP, ROW, WidgetGrid, type GridProps } from "@/components/dashboard/widget-grid";
+import { COLUMNS } from "@/lib/widgets/layout";
 import { getWidgetDefinition } from "@/lib/widgets/registry";
 import "react-grid-layout/css/styles.css";
 
@@ -20,7 +21,7 @@ export function ArrangeGrid({ widgets, onArrange, children }: GridProps & { onAr
             const { minW = 2, minH = 2 } = getWidgetDefinition(widgetType) ?? {};
             return { ...layout, minW, minH };
           })}
-          gridConfig={{ cols: 12, rowHeight: ROW, margin: [GAP, GAP], containerPadding: [0, 0] }}
+          gridConfig={{ cols: COLUMNS, rowHeight: ROW, margin: [GAP, GAP], containerPadding: [0, 0] }}
           dragConfig={{ enabled: true, handle: ".drag-handle", cancel: "a, button" }}
           resizeConfig={{ enabled: true }}
           onDragStop={onArrange}

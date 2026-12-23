@@ -1,5 +1,6 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { createId } from "@/lib/id";
+import { compact, firstGap } from "@/lib/widgets/layout";
 import { getDb } from "..";
 import { valuesTable } from "../batch";
 import { dashboardWidgets } from "../schema";
@@ -21,7 +22,7 @@ export function widgetsRepo(ctx: TenantContext) {
    * this connection") that a bound would make wrong. Plans cap widgets per
    * dashboard, which is what keeps them small.
    */
-  return {
+  const repo = {
     async listFor(dashboardId: string) {
       const db = await getDb();
       return db
@@ -90,31 +91,6 @@ export function widgetsRepo(ctx: TenantContext) {
       return row?.value ?? 0;
     },
 
-    /**
-     * Next free row on the canvas, so a new widget never lands on top.
-     *
-     * Asked of the database as one number rather than computed over every
-     * widget row: the answer is an aggregate, and fetching the rows only to
-     * reduce them is the same query with a payload attached.
-     */
-    async nextY(dashboardId: string) {
-      const db = await getDb();
-      const [row] = await db
-        .select({
-          value: sql`coalesce(max(${dashboardWidgets.layoutY} + ${dashboardWidgets.layoutH}), 0)`.mapWith(
-            Number,
-          ),
-        })
-        .from(dashboardWidgets)
-        .where(
-          and(
-            eq(dashboardWidgets.dashboardId, dashboardId),
-            eq(dashboardWidgets.organizationId, org),
-          ),
-        );
-      return row?.value ?? 0;
-    },
-
     async get(dashboardId: string, widgetId: string) {
       const db = await getDb();
       const [row] = await db
@@ -125,17 +101,25 @@ export function widgetsRepo(ctx: TenantContext) {
       return row ?? null;
     },
 
+    /**
+     * Put a widget in the first gap that takes it. Holes are closed first, so
+     * the gap is one the canvas really shows and nothing moves when it lands.
+     */
     async add(input: {
       dashboardId: string;
       widgetType: string;
       title: string;
       configJson: string;
       connectionId?: string | null;
-      layoutY: number;
       layoutW: number;
       layoutH: number;
     }) {
       const db = await getDb();
+      const placed = compact(
+        (await repo.listFor(input.dashboardId)).map((w) => ({ i: w.id, x: w.layoutX, y: w.layoutY, w: w.layoutW, h: w.layoutH })),
+      );
+      await repo.saveLayouts(input.dashboardId, placed);
+      const { x, y } = firstGap(placed, input.layoutW, input.layoutH);
       const [row] = await db
         .insert(dashboardWidgets)
         .values({
@@ -146,8 +130,8 @@ export function widgetsRepo(ctx: TenantContext) {
           title: input.title,
           configJson: input.configJson,
           connectionId: input.connectionId ?? null,
-          layoutX: 0,
-          layoutY: input.layoutY,
+          layoutX: x,
+          layoutY: y,
           layoutW: input.layoutW,
           layoutH: input.layoutH,
         })
@@ -242,4 +226,5 @@ export function widgetsRepo(ctx: TenantContext) {
       return rows.length > 0;
     },
   };
+  return repo;
 }

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { PageHeader, Section } from "@/components/layout/page";
 import { BillingSection } from "@/components/settings/billing-section";
-import { Appearance, PasswordForm } from "@/components/settings/general-section";
+import { Appearance, DeleteAccount, PasswordForm } from "@/components/settings/general-section";
 import { McpSection } from "@/components/settings/mcp-section";
 import { MembersSection } from "@/components/settings/members-section";
 import { pill } from "@/components/ui/button";
 import { requirePageTenant } from "@/lib/auth/tenant";
 import { billingConfigured } from "@/lib/billing/stripe";
 import { encryptionConfigured } from "@/lib/crypto/vault";
+import { isCloud } from "@/lib/edition";
 
 const NOTICE: Record<string, string> = {
   success: "Payment received. Your plan updates within a minute.",
@@ -38,13 +39,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <div className="space-y-10">
           <Appearance />
           <PasswordForm />
-          <Section title="Encryption">
-            <p className="panel p-4 text-sm text-muted-foreground">
-              {encryptionConfigured()
-                ? "Back up BUSSOLA_ENCRYPTION_KEY. Without it, stored credentials cannot be read."
-                : "Back up the data directory. Without the key in it, stored credentials cannot be read."}
-            </p>
-          </Section>
+          {isCloud ? <DeleteAccount /> : (
+            <Section title="Encryption">
+              <p className="panel p-4 text-sm text-muted-foreground">
+                {encryptionConfigured()
+                  ? "Back up BUSSOLA_ENCRYPTION_KEY. Without it, stored credentials cannot be read."
+                  : "Back up the data directory. Without the key in it, stored credentials cannot be read."}
+              </p>
+            </Section>
+          )}
         </div>
       )}
     </div>

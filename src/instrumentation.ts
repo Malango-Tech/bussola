@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /**
  * Next runs this once per server process.
  *
@@ -33,6 +35,9 @@ export async function register() {
     throw error;
   }
 
+  const { reportErrors } = await import("./lib/notify/errors");
+  reportErrors();
+
   const { isSelfHosted } = await import("./lib/edition");
   if (!isSelfHosted) return;
 
@@ -62,3 +67,10 @@ export async function register() {
   const { startScheduler } = await import("./lib/sync/scheduler");
   startScheduler();
 }
+
+/** Everything a request throws, in the log's shape. The path stays out: share links carry a token in it. */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { logger } = await import("./lib/log");
+  logger("app").error("request failed", { method: request.method, route: context.routePath }, error);
+};

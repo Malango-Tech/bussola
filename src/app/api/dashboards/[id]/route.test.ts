@@ -29,7 +29,6 @@ beforeAll(async () => {
     title: "MRR",
     configJson: "{}",
     connectionId: null,
-    layoutY: 0,
     layoutW: 4,
     layoutH: 3,
   });

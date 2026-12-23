@@ -90,7 +90,6 @@ function principal(scope: "read" | "write"): McpPrincipal {
         { dashboardId: "dash_1", widgetType: "stripe-mrr" },
       ],
       countFor: async () => 1,
-      nextY: async () => 2,
       add: async (input: { widgetType: string }) => ({
         id: "wdg_2",
         widgetType: input.widgetType,

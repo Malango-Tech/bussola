@@ -184,7 +184,7 @@ export function checkLimit(
     allowed: false,
     limit: max,
     plan: entitlements.plan,
-    message: `Your ${entitlements.planName} plan includes ${max} ${LIMIT_LABELS[limit]}. Upgrade to add more.`,
+    message: `Your ${entitlements.planName} plan includes ${max} ${LIMIT_LABELS[limit]}.`,
   };
 }
 

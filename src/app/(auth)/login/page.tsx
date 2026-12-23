@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/layout/auth-shell";
+import { passwordResetAvailable } from "@/lib/auth";
 import { safeNext } from "@/lib/auth/safe-next";
 import { getSession, hasAccount } from "@/lib/auth/tenant";
 import { isCloud } from "@/lib/edition";
@@ -14,7 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <AuthShell title="Sign in to Bussola">
-      <AuthForm mode="login" submitLabel="Sign in" other={isCloud} next={next} />
+      <AuthForm mode="login" submitLabel="Sign in" other={isCloud} next={next} canReset={passwordResetAvailable()} />
     </AuthShell>
   );
 }

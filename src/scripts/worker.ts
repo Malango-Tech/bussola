@@ -2,6 +2,7 @@ import { closeDb, databaseUrl } from "../lib/db";
 import { EDITION } from "../lib/edition";
 import { env } from "../lib/env";
 import { logger } from "../lib/log";
+import { reportErrors } from "../lib/notify/errors";
 import { tickIntervalSeconds } from "../lib/sync/config";
 import { startScheduler } from "../lib/sync/scheduler";
 
@@ -19,6 +20,7 @@ const log = logger("worker");
 // line at startup rather than a stack trace from whichever module read it.
 try {
   env();
+  reportErrors();
 } catch (error) {
   log.error("refusing to start: invalid configuration", {}, error);
   process.exit(1);

@@ -458,7 +458,6 @@ export async function callTool(
         title: str(args.title)?.slice(0, 120) || def.name,
         configJson: "{}",
         connectionId: connectionId ?? null,
-        layoutY: await repos.widgets.nextY(dashboardId),
         layoutW: def.defaultW,
         layoutH: def.defaultH,
       });
