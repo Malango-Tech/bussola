@@ -222,7 +222,7 @@ export async function fetchRailwayDashboard(
         projectServices === 0
           ? "No services"
           : `${projectServices} service${projectServices === 1 ? "" : "s"}` +
-            (projectFailed > 0 ? ` · ${projectFailed} failing` : ""),
+            (projectFailed > 0 ? `, ${projectFailed} failing` : ""),
       updatedAt: projectUpdatedAt,
     });
 
@@ -275,7 +275,7 @@ export async function fetchRailwayDashboard(
     sampledServices: sampled,
     label:
       sampled > 0
-        ? `Avg · last hour · ${sampled} series`
+        ? `Avg, last hour, ${sampled} series`
         : "No metrics in the last hour",
   };
 

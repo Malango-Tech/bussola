@@ -51,17 +51,6 @@ export function shareSummary(
   return `${label}: ${parts.join(", ")}.`;
 }
 
-/** Two series on one axis: the count and the rate, each with its latest value. */
-export function dualSeriesSummary(
-  countLabel: string,
-  rateLabel: string,
-  points: Array<{ label: string; countDisplay: string; rateDisplay: string }>,
-): string {
-  if (points.length === 0) return `${countLabel} and ${rateLabel}: no data`;
-  const latest = points[points.length - 1];
-  return `${countLabel} and ${rateLabel}: ${span(points)}. Latest ${latest.label}: ${latest.countDisplay}, ${latest.rateDisplay}.`;
-}
-
 /**
  * A strip of status blocks, counted by state:
  * "Deploy history: 12 entries, 11 ok, 1 warning. Most recent ok."

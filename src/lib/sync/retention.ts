@@ -1,4 +1,3 @@
-import { startOfHour } from "date-fns";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { connectionHistory } from "@/lib/db/schema";
@@ -33,7 +32,7 @@ export async function recordHistory(input: {
       connectionId: input.connectionId,
       kind: input.kind,
       payloadJson,
-      bucket: startOfHour(now),
+      bucket: new Date(now.getTime() - (now.getTime() % 3_600_000)),
       fetchedAt: now,
     })
     .onConflictDoUpdate({

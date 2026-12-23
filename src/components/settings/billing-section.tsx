@@ -1,258 +1,94 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { readJson } from "@/components/api-client";
-import { SectionHeading } from "@/components/layout/page";
-import { PermissionHint } from "@/components/layout/permission-hint";
+import { useState } from "react";
+import { api } from "@/components/api-client";
+import { useApi } from "@/components/use-api";
+import { Loading } from "@/components/brand/mark";
+import { PermissionHint, Section } from "@/components/layout/page";
 import { useCan } from "@/components/providers/role-provider";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Badge, Button } from "@/components/ui/button";
+import { fullDate } from "@/lib/format/date";
+import { formatMoney } from "@/lib/format/money";
 
-type Limits = {
-  dashboards: number | null;
-  seats: number | null;
-  historyDays: number | null;
-};
-
-type BillingState = {
-  enabled: boolean;
+type Interval = "monthly" | "yearly";
+type Billing = {
   planName: string;
   active: boolean;
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: string | null;
-  limits: Limits;
+  /** Null means no limit. */
+  limits: { dashboards: number | null; seats: number | null; historyDays: number | null };
   usage: { connections: number; dashboards: number; seats: number };
-  plans: Array<{
-    id: string;
-    name: string;
-    monthlyCents: number | null;
-    yearlyCents: number | null;
-    currency: string;
-    intervals: { monthly: boolean; yearly: boolean };
-  }>;
+  plans: Array<{ id: string; name: string; monthlyCents: number | null; yearlyCents: number | null; currency: string; intervals: Record<Interval, boolean> }>;
 };
 
-type Interval = "monthly" | "yearly";
-
-const PERMISSION_HINT_ID = "billing-permission-hint";
-
 /**
- * Renders nothing unless this deployment actually takes payments, so the
- * self-hosted edition never shows a plan it does not have.
+ * The plan and what is used of it. Shown only where payments are switched on.
+ * Everyone can see it; only an owner changes what the organization pays for.
  */
 export function BillingSection() {
-  const [state, setState] = useState<BillingState | null>(null);
+  const [data] = useApi<Billing>("/api/billing", null);
   const [interval, setInterval] = useState<Interval>("monthly");
   const [pending, setPending] = useState(false);
-  // Everyone can see what the plan allows; only an owner can change what the
-  // organization pays for, so the buttons stay visible but inert for others.
   const canManage = useCan("manageBilling");
 
-  useEffect(() => {
-    void fetch("/api/billing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: BillingState | null) => {
-        if (data?.enabled) setState(data);
-      })
-      .catch(() => {
-        /* billing is optional; stay silent when it is not available */
-      });
-  }, []);
+  if (data === undefined) return <Loading label="Loading billing" />;
+  if (!data?.limits || !data.usage) return <p role="alert">Could not load billing. Reload the page to try again.</p>;
+  const { limits, usage } = data;
 
-  if (!state) return null;
-
-  async function open(path: string, body?: unknown) {
+  async function open(path: string, body: object = {}) {
     setPending(true);
-    try {
-      const res = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body ?? {}),
-      });
-      const data = await readJson<{ url: string }>(res);
-      if (!res.ok || !data.url) {
-        toast.error(data.error || "Could not reach the billing portal");
-        return;
-      }
-      window.location.assign(data.url);
-    } finally {
-      setPending(false);
-    }
+    const answer = await api<{ url: string }>(path, { method: "POST", body, fail: "Could not reach the billing portal" });
+    if (answer?.url) window.location.assign(answer.url);
+    setPending(false);
   }
 
-  const renews = state.currentPeriodEnd
-    ? new Date(state.currentPeriodEnd).toLocaleDateString()
-    : null;
+  const of = (used: number, limit: number | null) => (limit === null ? `${used}` : `${used} of ${limit}`);
+  const owner = { disabled: pending || !canManage, "aria-describedby": canManage ? undefined : "billing-hint" };
+  const plans = (data.plans ?? []).filter((plan) => plan.intervals[interval]);
 
   return (
-    <section className="space-y-4">
-      <SectionHeading
-        title="Plan"
-        description="Billing is handled by Stripe."
-        actions={
-          <Badge variant={state.active ? "secondary" : "outline"}>
-            {state.planName}
-          </Badge>
-        }
-      />
-
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Usage
-          label="Dashboards"
-          used={state.usage.dashboards}
-          limit={state.limits.dashboards}
-        />
-        <Usage label="Connections" used={state.usage.connections} limit={null} />
-        <Usage
-          label="Members"
-          used={state.usage.seats}
-          limit={state.limits.seats}
-        />
-        <Stat
-          label="History"
-          value={
-            state.limits.historyDays === null
-              ? "Unlimited"
-              : `${state.limits.historyDays} days`
-          }
-        />
+    <Section title="Plan" description="Payments are handled by Stripe." actions={<Badge tone={data.active ? "ok" : "neutral"}>{data.planName}</Badge>}>
+      <dl className="rows text-sm">
+        {([
+          ["Dashboards", of(usage.dashboards, limits.dashboards)],
+          ["Connections", of(usage.connections, null)],
+          ["Members", of(usage.seats, limits.seats)],
+          ["History", limits.historyDays === null ? "Unlimited" : `${limits.historyDays} days`],
+          ...(data.currentPeriodEnd ? [[data.cancelAtPeriodEnd ? "Ends" : "Renews", fullDate(data.currentPeriodEnd)]] : []),
+        ] as Array<[string, string]>).map(([term, value]) => (
+          <div key={term} className="flex justify-between px-4 py-2.5">
+            <dt className="text-muted-foreground">{term}</dt>
+            <dd className="tabular-nums">{value}</dd>
+          </div>
+        ))}
       </dl>
 
-      {state.cancelAtPeriodEnd && renews ? (
-        <p className="text-sm text-muted-foreground">
-          Your plan ends on {renews}.
-        </p>
-      ) : renews ? (
-        <p className="text-sm text-muted-foreground">Renews {renews}.</p>
-      ) : null}
+      {canManage ? null : <PermissionHint permission="manageBilling" id="billing-hint">change the plan or billing details</PermissionHint>}
 
-      {!canManage ? (
-        <PermissionHint permission="manageBilling" id={PERMISSION_HINT_ID}>
-          change the plan or billing details
-        </PermissionHint>
-      ) : null}
-
-      {state.plans.length > 0 ? (
+      {data.plans?.length ? (
         <div className="space-y-3">
-          <IntervalToggle value={interval} onChange={setInterval} />
+          <div role="group" aria-label="Billing interval" className="flex gap-1">
+            {(["monthly", "yearly"] as const).map((option) => (
+              <Button key={option} size="sm" variant={interval === option ? "default" : "ghost"} aria-pressed={interval === option} onClick={() => setInterval(option)} className="capitalize">
+                {option}
+              </Button>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-2">
-            {state.plans
-              .filter((plan) => plan.intervals[interval])
-              .map((plan) => (
-                <Button
-                  key={plan.id}
-                  variant="outline"
-                  size="sm"
-                  disabled={pending || !canManage}
-                  aria-describedby={canManage ? undefined : PERMISSION_HINT_ID}
-                  onClick={() =>
-                    open("/api/billing/checkout", { plan: plan.id, interval })
-                  }
-                >
-                  {plan.name} · {formatPrice(plan, interval)}
+            {plans.map((plan) => {
+              const cents = interval === "yearly" ? plan.yearlyCents : plan.monthlyCents;
+              return (
+                <Button key={plan.id} variant="outline" {...owner} onClick={() => void open("/api/billing/checkout", { plan: plan.id, interval })}>
+                  {plan.name}{cents === null ? "" : `, ${formatMoney(cents / 100, plan.currency, { maximumFractionDigits: 0 })} a ${interval === "yearly" ? "year" : "month"}`}
                 </Button>
-              ))}
+              );
+            })}
           </div>
         </div>
       ) : null}
 
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={pending || !canManage}
-        aria-describedby={canManage ? undefined : PERMISSION_HINT_ID}
-        onClick={() => open("/api/billing/portal")}
-      >
-        Manage billing
-      </Button>
-    </section>
-  );
-}
-
-function formatPrice(
-  plan: BillingState["plans"][number],
-  interval: Interval,
-): string {
-  const cents = interval === "yearly" ? plan.yearlyCents : plan.monthlyCents;
-  if (cents === null) return "—";
-  const amount = (cents / 100).toLocaleString(undefined, {
-    style: "currency",
-    currency: plan.currency.toUpperCase(),
-    maximumFractionDigits: 0,
-  });
-  return interval === "yearly" ? `${amount}/yr` : `${amount}/mo`;
-}
-
-function IntervalToggle({
-  value,
-  onChange,
-}: {
-  value: Interval;
-  onChange: (next: Interval) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Billing interval"
-      className="inline-flex rounded-lg border border-border p-0.5"
-    >
-      {(["monthly", "yearly"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={value === option}
-          onClick={() => onChange(option)}
-          className={cn(
-            "rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1 text-xs font-medium capitalize transition-colors",
-            value === option
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Usage({
-  label,
-  used,
-  limit,
-}: {
-  label: string;
-  used: number;
-  limit: number | null;
-}) {
-  return (
-    <Stat
-      label={label}
-      value={
-        <>
-          {used}
-          <span className="text-muted-foreground">
-            {limit === null ? " / ∞" : ` / ${limit}`}
-          </span>
-        </>
-      }
-    />
-  );
-}
-
-function Stat({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value}</dd>
-    </div>
+      <Button variant="ghost" {...owner} onClick={() => void open("/api/billing/portal")}>Manage billing</Button>
+    </Section>
   );
 }

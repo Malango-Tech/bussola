@@ -9,18 +9,7 @@ import {
   SYNC_INTERVAL_SECONDS,
 } from "@/lib/sync/config";
 import { syncNow } from "@/lib/sync/runner";
-import {
-  isLemonSqueezyWidget,
-  isNetlifyWidget,
-  isQontoWidget,
-  isRailwayWidget,
-  isResendWidget,
-  isSentryWidget,
-  isStripeWidget,
-  isSupabaseWidget,
-  isVercelWidget,
-  type WidgetType,
-} from "@/lib/widgets/registry";
+import { widgetProvider, type WidgetType } from "@/lib/widgets/registry";
 import { demoPayload } from "@/lib/widgets/demo";
 
 /**
@@ -242,74 +231,6 @@ export async function serveWidgetData(
 
   try {
     switch (type) {
-      case "railway-tracker":
-      case "railway-services":
-      case "railway-fleet":
-      case "railway-resources":
-      case "railway-usage":
-      case "railway-deploys":
-      case "railway-projects":
-      case "railway-billing":
-      case "railway-cpu":
-      case "railway-memory":
-      case "railway-egress":
-      case "railway-disk":
-        return await serveDashboard(repos, "railway", connectionId);
-
-      case "netlify-tracker":
-      case "netlify-sites":
-      case "netlify-health":
-      case "netlify-deploys":
-      case "netlify-builds":
-      case "netlify-forms":
-        return await serveDashboard(repos, "netlify", connectionId);
-
-      case "supabase-health":
-      case "supabase-projects":
-      case "supabase-services":
-      case "supabase-traffic":
-      case "supabase-requests":
-      case "supabase-advisors":
-      case "supabase-advisor-issues":
-        return await serveDashboard(repos, "supabase", connectionId);
-
-      case "stripe-mrr":
-      case "stripe-revenue":
-      case "stripe-payments":
-        return await serveDashboard(repos, "stripe", connectionId);
-
-      case "lemonsqueezy-mrr":
-      case "lemonsqueezy-revenue":
-      case "lemonsqueezy-orders":
-        return await serveDashboard(repos, "lemonsqueezy", connectionId);
-
-      case "sentry-issues":
-      case "sentry-recent":
-      case "sentry-projects":
-        return await serveDashboard(repos, "sentry", connectionId);
-
-      case "resend-domains":
-      case "resend-emails":
-      case "resend-broadcasts":
-      case "resend-delivery":
-      case "resend-open-rate":
-      case "resend-click-rate":
-      case "resend-outcomes":
-        return await serveDashboard(repos, "resend", connectionId);
-
-      case "vercel-tracker":
-      case "vercel-projects":
-      case "vercel-deploys":
-        return await serveDashboard(repos, "vercel", connectionId);
-
-      case "qonto-balance":
-      case "qonto-cashflow":
-      case "qonto-in-out":
-      case "qonto-liquidity":
-      case "qonto-accounts":
-      case "qonto-history":
-        return await serveDashboard(repos, "qonto", connectionId);
-
       case "qonto-transactions": {
         // Cursor pagination cannot be snapshotted usefully — each page is a
         // distinct, user-driven request — so this one path still reads
@@ -394,26 +315,13 @@ export async function serveWidgetData(
       }
 
       default: {
-        const _exhaustive: never = type;
-        return fail(`Unknown widget type: ${_exhaustive}`);
+        const provider = widgetProvider(type);
+        return provider
+          ? await serveDashboard(repos, provider, connectionId)
+          : fail(`Unknown widget type: ${type}`);
       }
     }
   } catch (error) {
-    const provider = providerForWidget(type);
-    return fail(toUserFacingError(error, provider), 502);
+    return fail(toUserFacingError(error, widgetProvider(type)), 502);
   }
-}
-
-/** Which provider a widget belongs to, for turning an error into its wording. */
-function providerForWidget(type: WidgetType): Provider | undefined {
-  if (isRailwayWidget(type)) return "railway";
-  if (isNetlifyWidget(type)) return "netlify";
-  if (isSupabaseWidget(type)) return "supabase";
-  if (isQontoWidget(type)) return "qonto";
-  if (isStripeWidget(type)) return "stripe";
-  if (isLemonSqueezyWidget(type)) return "lemonsqueezy";
-  if (isSentryWidget(type)) return "sentry";
-  if (isResendWidget(type)) return "resend";
-  if (isVercelWidget(type)) return "vercel";
-  return undefined;
 }

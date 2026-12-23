@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FORBIDDEN, forbidden, mockFetch, renderAs } from "@/test/render";
+import { FORBIDDEN, forbidden, mockFetch, renderAs, sentBody } from "@/test/render";
 import { ConnectionsManager, type ConnectionView } from "./connections-manager";
 
 const refresh = vi.fn();
@@ -99,7 +99,40 @@ describe("ConnectionsManager, as an admin", () => {
   });
 });
 
+describe("several accounts of one source", () => {
+  const second = { ...vercel, id: "con_agency", label: "Agency" };
+  const both = <ConnectionsManager connections={[vercel, second]} liveProviders={["vercel"]} comingSoon={[]} widgetCounts={{ vercel: 2 }} />;
+
+  it("lists each with its own controls, and offers another", async () => {
+    renderAs("admin", both);
+    expect(screen.getByRole("group", { name: "Vercel" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Vercel Agency" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add another account" }));
+    expect(await screen.findByLabelText("Name")).toHaveValue("Vercel 3");
+  });
+
+  it("does not threaten demo data while another account remains", async () => {
+    mockFetch(() => Response.json({ ok: true }));
+    renderAs("admin", both);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Vercel Agency connection" }));
+    expect(window.confirm).toHaveBeenCalledWith("Remove the Vercel Agency connection?");
+  });
+});
+
 describe("the connect dialog", () => {
+  it("corrects a refused token on the same connection instead of adding a second", async () => {
+    const fetch = mockFetch(() => Response.json({ id: "con_new", testResult: { ok: false, message: "Token rejected" } }));
+    renderAs("admin", page);
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await userEvent.type(await screen.findByLabelText("API token"), "sk_wrong");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Token rejected"));
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(sentBody(fetch, 0)).not.toHaveProperty("id");
+    expect(sentBody(fetch, 1)).toMatchObject({ id: "con_new" });
+  });
+
   it("shows a 403 from saving instead of closing", async () => {
     mockFetch(() => forbidden());
     renderAs("admin", page);

@@ -1,3 +1,4 @@
+import { day as dayLabel, time } from "@/lib/format/date";
 import type {
   RailwayDashboard,
   ResendDashboard,
@@ -34,7 +35,7 @@ const trail = (statuses: Array<"ok" | "warn" | "error" | "idle">) =>
           : status === "error"
             ? "bg-destructive"
             : "bg-muted-foreground/30",
-    tooltip: `${status === "ok" ? "Deployed" : status} · ${new Date(
+    tooltip: `${status === "ok" ? "Deployed" : status}, ${new Date(
       now - (24 - index) * 3_600_000,
     ).toLocaleString()}`,
   }));
@@ -49,7 +50,7 @@ const demoSeries = (base: number, swing: number) =>
     const at = new Date(now - (95 - index) * 900_000);
     return {
       ts: at.toISOString(),
-      label: at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+      label: time(at),
       value: Number(
         (base + swing * (0.5 + 0.5 * Math.sin(index / 7)) * (index % 11 === 0 ? 1.4 : 1)).toFixed(4),
       ),
@@ -96,7 +97,7 @@ const railway = {
   ],
   resources: { cpuCores: 0.42, memoryGb: 1.18, sampledServices: 3, label: "Last hour" },
   projects: [
-    { id: "p1", name: "bussola", serviceCount: 3, healthy: 2, failed: 1, status: "error", detail: "3 services · 1 failing", updatedAt: minutesAgo(3) },
+    { id: "p1", name: "bussola", serviceCount: 3, healthy: 2, failed: 1, status: "error", detail: "3 services, 1 failing", updatedAt: minutesAgo(3) },
     { id: "p2", name: "landing", serviceCount: 1, healthy: 1, failed: 0, status: "ok", detail: "1 service", updatedAt: hoursAgo(30) },
   ],
   metrics: {
@@ -244,7 +245,7 @@ const resendMetricPoints = Array.from({ length: 14 }, (_, index) => {
   const delivered = index === 9 ? sent - 1 : sent;
   return {
     period: day.toISOString().slice(0, 10),
-    label: day.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+    label: dayLabel(day),
     sent,
     delivered,
     deliveryRate: Math.round((delivered / sent) * 1000) / 10,
@@ -326,7 +327,7 @@ const qonto = {
       const day = new Date(now - (29 - index) * 86_400_000);
       return {
         date: day.toISOString(),
-        label: day.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+        label: dayLabel(day),
         // A gently rising balance with a mid-month dip for payroll.
         balance: 17200 + index * 48 - (index > 14 && index < 19 ? 1900 : 0),
       };

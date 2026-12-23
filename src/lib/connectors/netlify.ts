@@ -136,7 +136,7 @@ function buildDeployTrail(
           status,
         },
       ],
-      detail: `Latest · ${deployStateLabel(fallbackState)}`,
+      detail: `Latest, ${deployStateLabel(fallbackState)}`,
     };
   }
 
@@ -145,7 +145,7 @@ function buildDeployTrail(
     return {
       key: d.id,
       color: toneClass(status),
-      tooltip: `${deployStateLabel(d.state)}${d.branch ? ` · ${d.branch}` : ""}`,
+      tooltip: `${deployStateLabel(d.state)}${d.branch ? `, ${d.branch}` : ""}`,
       status,
     };
   });
@@ -160,8 +160,8 @@ function buildDeployTrail(
     points,
     detail:
       issues > 0
-        ? `${chronological.length} deploys · ${issues} issues · ${deployStateLabel(latest.state)}`
-        : `${chronological.length} deploys · ${deployStateLabel(latest.state)}`,
+        ? `${chronological.length} deploys, ${issues} issues, ${deployStateLabel(latest.state)}`
+        : `${chronological.length} deploys, ${deployStateLabel(latest.state)}`,
   };
 }
 
@@ -192,7 +192,7 @@ async function fetchAccountBuildMinutes(
       enqueued: status.enqueued ?? 0,
       label:
         status.active || status.enqueued
-          ? `${status.active ?? 0} building · ${status.enqueued ?? 0} queued`
+          ? `${status.active ?? 0} building, ${status.enqueued ?? 0} queued`
           : "Current billing period",
     };
   } catch (error) {

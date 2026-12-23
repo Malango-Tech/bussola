@@ -1,3 +1,4 @@
+import { time } from "@/lib/format/date";
 import type { RailwayMetricPoint, RailwayMetricSeries } from "../types";
 import { connectorLogger, describeError } from "../shared/log";
 import { railwayGraphql, type AuthMode } from "./client";
@@ -194,10 +195,7 @@ export async function fetchEnvironmentSeries(
       )
       .map((p) => ({
         ts: p.date.toISOString(),
-        label: p.date.toLocaleTimeString(undefined, {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        label: time(p.date),
         value: p.value,
       }));
 

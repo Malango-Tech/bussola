@@ -64,7 +64,7 @@ describe("fetchSupabaseDashboard", () => {
         name: "shop-prod",
         provider: "supabase",
         status: "ok",
-        detail: "Operational · eu-central-1",
+        detail: "Operational, eu-central-1",
         updatedAt: "2025-11-02T10:00:00.000Z",
       },
       {
@@ -72,7 +72,7 @@ describe("fetchSupabaseDashboard", () => {
         name: "shop-staging",
         provider: "supabase",
         status: "error",
-        detail: "Down · us-east-1",
+        detail: "Down, us-east-1",
         updatedAt: "2026-01-15T08:30:00.000Z",
       },
     ]);
@@ -114,7 +114,7 @@ describe("fetchSupabaseDashboard", () => {
     expect(dash.requestVolume).toEqual({
       total: 11940,
       days: 7,
-      label: "Across 2 projects · 7 days",
+      label: "Across 2 projects, 7 days",
     });
   });
 

@@ -1,251 +1,101 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { SourceIcon, getSourceMeta } from "@/components/brand/source-icons";
 import { ConnectionDialog } from "@/components/connections/connection-dialog";
-const WidgetPreview = dynamic(
-  () =>
-    import("@/components/dashboard/widget-previews").then(
-      (m) => m.WidgetPreview,
-    ),
-  { ssr: false },
-);
-import { WIDGET_REGISTRY, type WidgetType } from "@/lib/widgets/registry";
+import { WidgetBody } from "@/components/dashboard/widget-frame";
+import { Message } from "@/components/dashboard/widgets/kit";
+import { renderSnapshotWidget } from "@/components/dashboard/widgets/renderers";
+import type { ConnectionOption } from "@/components/dashboard/dashboard-canvas";
+import { useCan } from "@/components/providers/role-provider";
+import { Button } from "@/components/ui/button";
+import { Input, Switch } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import type { Provider } from "@/lib/providers";
-import { cn } from "@/lib/utils";
+import { demoPayload } from "@/lib/widgets/demo";
+import { WIDGET_REGISTRY, type WidgetType } from "@/lib/widgets/registry";
+import { isReadThroughType } from "@/lib/widgets/snapshots";
 
-type ConnectionSummary = {
-  provider: Provider;
-  status: string;
-};
+/** What the status board reads. */
+const BOARD_SOURCES: Provider[] = ["railway", "netlify", "supabase"];
 
-function isConnected(
-  provider: Provider | "multi",
-  connected: Set<Provider>,
-): boolean {
-  if (provider === "multi") {
-    return (
-      connected.has("railway") ||
-      connected.has("netlify") ||
-      connected.has("supabase")
-    );
-  }
-  return connected.has(provider);
+/** The widget itself on sample data, so what you pick is what you get. */
+function Preview({ type, provider }: { type: WidgetType; provider: Provider | "multi" }) {
+  if (isReadThroughType(type)) return <WidgetBody type={type} />;
+  const demo = demoPayload(provider);
+  return demo ? renderSnapshotWidget(type, demo) : <Message title="No preview" />;
 }
 
-export function AddWidgetSheet({
-  open,
-  onOpenChange,
-  onAdd,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export function AddWidgetSheet({ connections, onClose, onAdd }: {
+  connections: ConnectionOption[];
+  onClose: () => void;
   onAdd: (type: WidgetType) => Promise<void>;
 }) {
-  const [connections, setConnections] = useState<ConnectionSummary[]>([]);
-  const [pending, setPending] = useState<string | null>(null);
+  const router = useRouter();
+  const canConnect = useCan("manageConnections");
+  const connected = new Set(connections.map((c) => c.provider));
+  const live = (provider: Provider | "multi") => (provider === "multi" ? BOARD_SOURCES.some((p) => connected.has(p)) : connected.has(provider));
+
   const [query, setQuery] = useState("");
-  const [showUnconnected, setShowUnconnected] = useState(false);
+  // With nothing connected yet, hiding everything would leave an empty shelf.
+  const [showAll, setShowAll] = useState(connected.size === 0);
+  const [adding, setAdding] = useState<WidgetType | null>(null);
   const [connecting, setConnecting] = useState<Provider | null>(null);
 
-  const refreshConnections = useCallback(() => {
-    void fetch("/api/connections")
-      .then((r) => r.json())
-      .then((data: { connections?: ConnectionSummary[] }) => {
-        setConnections(data.connections || []);
-      });
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    refreshConnections();
-  }, [open, refreshConnections]);
-
-  const connected = useMemo(
-    () =>
-      new Set(
-        connections
-          .filter((c) => c.status === "connected" || c.status === "unknown")
-          .map((c) => c.provider),
-      ),
-    [connections],
+  const q = query.trim().toLowerCase();
+  const matches = WIDGET_REGISTRY.filter(
+    (def) => (showAll || live(def.provider)) && `${def.name} ${def.description} ${getSourceMeta(def.provider).title}`.toLowerCase().includes(q),
   );
+  const providers = [...new Set(matches.map((def) => def.provider))].sort((a, b) => Number(live(b)) - Number(live(a)));
 
-  const widgets = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return WIDGET_REGISTRY.filter((widget) => {
-      const live = isConnected(widget.provider, connected);
-      if (!showUnconnected && !live) return false;
-      if (!q) return true;
-      const haystack = `${widget.name} ${widget.description} ${widget.provider}`.toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [connected, query, showUnconnected]);
+  async function add(type: WidgetType) {
+    setAdding(type);
+    await onAdd(type);
+    setAdding(null);
+  }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) {
-          setQuery("");
-          setShowUnconnected(false);
-        }
-      }}
-    >
-      <SheetTrigger render={<Button type="button">Add widget</Button>} />
-      <SheetContent className="flex w-full flex-col sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Add widget</SheetTitle>
-          <SheetDescription>
-            Gallery of blocks from your connected sources.
-          </SheetDescription>
-        </SheetHeader>
+    <Modal sheet onClose={onClose} title="Add widget" description="Previews show sample data.">
+      <div className="sticky top-0 z-20 -mt-1 flex items-center gap-4 bg-popover pt-1 pb-3">
+        <Input aria-label="Search widgets" placeholder="Search widgets" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <label className="flex shrink-0 items-center gap-2 text-sm">
+          <Switch checked={showAll} onCheckedChange={setShowAll} />
+          All sources
+        </label>
+      </div>
 
-        <div className="space-y-3 px-4">
-          <div className="relative">
-            <MagnifyingGlassIcon
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              aria-label="Search widgets"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search widgets…"
-              className="pl-8"
-            />
+      {matches.length === 0 ? <p className="py-12 text-center text-muted-foreground">No widget matches. Try another word, or show all sources.</p> : null}
+
+      {providers.map((provider) => (
+        <section key={provider} className="space-y-3 pt-2 [content-visibility:auto]">
+          <div className="flex h-8 items-center gap-2.5">
+            <SourceIcon provider={provider} className="size-5" decorative />
+            <h3 className="flex-1 text-base font-medium">{provider === "multi" ? "Several sources" : getSourceMeta(provider).title}</h3>
+            {!live(provider) && provider !== "multi" && canConnect ? (
+              <Button size="sm" variant="outline" onClick={() => setConnecting(provider)}>Connect</Button>
+            ) : null}
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="show-unconnected" className="text-sm font-normal">
-              Show unconnected
-            </Label>
-            <Switch
-              id="show-unconnected"
-              checked={showUnconnected}
-              onCheckedChange={setShowUnconnected}
-            />
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-6">
-          {widgets.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
-              <p className="text-sm font-medium">No widgets to show</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {connected.size === 0
-                  ? "Connect a source first, or enable “Show unconnected”."
-                  : "Try another search."}
-              </p>
-              {connected.size === 0 ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4"
-                  nativeButton={false}
-                  render={<Link href="/connections" />}
-                >
-                  Open Connections
-                </Button>
-              ) : null}
-            </div>
-          ) : (
-            widgets.map((widget) => {
-              const live = isConnected(widget.provider, connected);
-              const sourceLabel = getSourceMeta(widget.provider).title;
-              const provider =
-                widget.provider === "multi" ? null : widget.provider;
-
-              return (
-                <div
-                  key={widget.type}
-                  className={cn(
-                    "rounded-lg border border-border p-3",
-                    !live && "opacity-80",
-                  )}
-                >
-                  <div className="mb-2 flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <SourceIcon
-                          provider={widget.provider}
-                          className="size-4"
-                        />
-                        <p className="truncate font-medium">{widget.name}</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {widget.description}
-                      </p>
-                    </div>
-                    {live ? (
-                      <Badge variant="secondary">Ready</Badge>
-                    ) : (
-                      <Badge variant="outline">Connect {sourceLabel}</Badge>
-                    )}
-                  </div>
-
-                  <WidgetPreview type={widget.type} className="mb-3" />
-
-                  {live ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="w-full"
-                      // Every card has this button; the name says which one.
-                      aria-label={`Add to dashboard: ${widget.name}`}
-                      disabled={pending === widget.type}
-                      onClick={async () => {
-                        setPending(widget.type);
-                        await onAdd(widget.type);
-                        setPending(null);
-                        onOpenChange(false);
-                      }}
-                    >
-                      {pending === widget.type ? "Adding…" : "Add to dashboard"}
-                    </Button>
-                  ) : provider === null ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full"
-                      nativeButton={false}
-                      render={<Link href="/connections" />}
-                    >
-                      Connect {sourceLabel}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => setConnecting(provider)}
-                    >
-                      Connect {sourceLabel}
-                    </Button>
-                  )}
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {matches.filter((def) => def.provider === provider).map((def) => (
+              <li key={def.type} className="panel flex flex-col gap-3 p-4">
+                <div inert aria-hidden className="flex h-40 flex-col overflow-hidden [zoom:0.75] [&_*]:overflow-hidden">
+                  <Preview type={def.type} provider={def.provider} />
                 </div>
-              );
-            })
-          )}
-        </div>
-      </SheetContent>
+                <div className="mt-auto flex items-end gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{def.name}</p>
+                    <p className="text-xs text-pretty text-muted-foreground">{def.description}</p>
+                  </div>
+                  <Button size="sm" aria-label={`Add ${def.name}`} disabled={adding !== null} onClick={() => void add(def.type)}>
+                    {adding === def.type ? "Adding…" : "Add"}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       {connecting ? (
         <ConnectionDialog
@@ -253,10 +103,10 @@ export function AddWidgetSheet({
           onClose={() => setConnecting(null)}
           onSaved={() => {
             setConnecting(null);
-            refreshConnections();
+            router.refresh();
           }}
         />
       ) : null}
-    </Sheet>
+    </Modal>
   );
 }

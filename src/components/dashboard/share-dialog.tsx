@@ -1,31 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { format } from "date-fns";
+import { useState } from "react";
 import { toast } from "sonner";
-import {
-  CopyIcon,
-  LinkIcon,
-  ProhibitIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+import { ProhibitIcon } from "@phosphor-icons/react";
+import { api, plural } from "@/components/api-client";
+import { useApi } from "@/components/use-api";
+import { Loading } from "@/components/brand/mark";
 import { useCan } from "@/components/providers/role-provider";
+import { Badge, Button, IconButton } from "@/components/ui/button";
+import { CopyField, Field, Input, Select, Switch } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
+import { fullDate } from "@/lib/format/date";
 
-type ShareRow = {
+type Share = {
   id: string;
   tokenPrefix: string;
   label: string | null;
@@ -33,323 +20,109 @@ type ShareRow = {
   expiresAt: string | null;
   revokedAt: string | null;
   viewCount: number;
-  lastViewedAt: string | null;
-  createdAt: string;
 };
-
-type Props = {
-  dashboardId: string;
-  dashboardName: string;
-  canShare: boolean;
-  onClose: () => void;
-};
-
-const EXPIRY_CHOICES = [
-  { value: "0", label: "Until I revoke it" },
-  { value: "7", label: "7 days" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-] as const;
+type Listing = { shares: Share[]; canWhiteLabel: boolean; planName: string };
 
 /**
  * Read-only links to one dashboard.
  *
- * The token is shown once, immediately after minting, and never again — only
- * its hash is stored, so there is nothing to show later. The UI has to make
- * that obvious rather than leaving someone to discover it, which is why a
- * fresh link gets its own panel with a copy button instead of appearing as
- * another row in the list.
- *
- * Anyone in the organization may see which links are live; creating and
- * revoking them is an admin's call (`manageShares`). The server refuses both
- * for a member regardless, so hiding the controls only spares them a form that
- * was always going to fail — and says why, rather than leaving a gap.
+ * Only a token's hash is stored, so the link is visible once, right after it is
+ * made. Everyone may see which links are live; making and revoking them is an
+ * admin's call, and the server refuses a member regardless of what shows here.
  */
-export function ShareDialog({
-  dashboardId,
-  dashboardName,
-  canShare,
-  onClose,
-}: Props) {
+export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
+  dashboardId: string;
+  dashboardName: string;
+  /** Whether this plan includes links at all. */
+  canShare: boolean;
+  onClose: () => void;
+}) {
+  const url = `/api/dashboards/${dashboardId}/shares`;
   const canManage = useCan("manageShares");
-  const [shares, setShares] = useState<ShareRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [canWhiteLabel, setCanWhiteLabel] = useState(false);
-  const [planName, setPlanName] = useState("");
-
+  const [listing, reload] = useApi<Listing>(url, "Could not load the links");
   const [label, setLabel] = useState("");
   const [whiteLabel, setWhiteLabel] = useState(false);
-  const [expiry, setExpiry] = useState<string>("0");
-
-  /** The one and only time a token is visible. */
-  const [freshToken, setFreshToken] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/dashboards/${dashboardId}/shares`);
-      if (!res.ok) return;
-      const json = (await res.json()) as {
-        shares: ShareRow[];
-        canWhiteLabel: boolean;
-        planName: string;
-      };
-      setShares(json.shares);
-      setCanWhiteLabel(json.canWhiteLabel);
-      setPlanName(json.planName);
-    } finally {
-      setLoading(false);
-    }
-  }, [dashboardId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [expiry, setExpiry] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [freshLink, setFreshLink] = useState<string | null>(null);
 
   async function create() {
     setCreating(true);
-    try {
-      const res = await fetch(`/api/dashboards/${dashboardId}/shares`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          label: label.trim() || undefined,
-          whiteLabel,
-          expiresInDays: expiry === "0" ? undefined : Number(expiry),
-        }),
-      });
-      const json = (await res.json()) as {
-        token?: string;
-        downgraded?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !json.token) {
-        toast.error(json.error || "Could not create the link");
-        return;
-      }
-      setFreshToken(json.token);
-      setLabel("");
-      if (json.downgraded) {
-        toast("Link created with Bussola branding — white-label needs Team.");
-      }
-      await load();
-    } finally {
-      setCreating(false);
-    }
+    const made = await api<{ token: string; downgraded: boolean }>(url, {
+      method: "POST",
+      body: { label: label.trim() || undefined, whiteLabel, expiresInDays: expiry || undefined },
+      fail: "Could not create the link",
+    });
+    setCreating(false);
+    if (!made?.token) return;
+    setFreshLink(`${window.location.origin}/share/${made.token}`);
+    setLabel("");
+    if (made.downgraded) toast("Link created with Bussola branding. White-label needs Team.");
+    await reload();
   }
 
-  async function revoke(shareId: string) {
-    const res = await fetch(
-      `/api/dashboards/${dashboardId}/shares?shareId=${shareId}`,
-      { method: "DELETE" },
-    );
-    if (!res.ok) {
-      toast.error("Could not revoke the link");
-      return;
-    }
+  async function revoke(id: string) {
+    if (!(await api(`${url}?shareId=${id}`, { method: "DELETE", fail: "Could not revoke the link" }))) return;
     toast.success("Link revoked");
-    await load();
+    await reload();
   }
 
-  const active = shares.filter((share) => !share.revokedAt);
+  const active = listing?.shares?.filter((share) => !share.revokedAt) ?? [];
 
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Share “{dashboardName}”</DialogTitle>
-          <DialogDescription>
-            Anyone with the link sees this dashboard, read-only. No account, no
-            editing, and only the widgets on this canvas.
-          </DialogDescription>
-        </DialogHeader>
-
-        {!canShare ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3">
-            <WarningIcon
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
-            <div className="space-y-1 text-sm">
-              <p className="font-medium">
-                Read-only links are not part of the {planName || "current"} plan.
-              </p>
-              <p className="text-muted-foreground">
-                Upgrade to Team to send a client or a co-founder a live view
-                instead of a screenshot.
-              </p>
-            </div>
-          </div>
-        ) : null}
-
-        {freshToken ? (
-          <div className="space-y-2 rounded-lg border border-success/40 bg-success/5 p-3">
-            <p className="text-sm font-medium">
-              Copy this link now — it is not shown again.
-            </p>
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                aria-label="New share link"
-                value={shareUrl(freshToken)}
-                onFocus={(event) => event.currentTarget.select()}
-                className="font-mono text-xs"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Copy link"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(shareUrl(freshToken))
-                    .then(() => toast.success("Link copied"))
-                    .catch(() => toast.error("Could not copy — select and copy manually"));
-                }}
-              >
-                <CopyIcon className="size-4" />
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Only a hash of it is stored, so a lost link has to be revoked and
-              replaced rather than looked up.
-            </p>
-          </div>
-        ) : null}
-
-        {canShare && !canManage ? (
-          <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-            Only admins can create or revoke links. Ask one if this dashboard
-            needs a new link, or an old one taken down.
-          </p>
-        ) : null}
-
-        {canShare && canManage ? (
-          <div className="space-y-3 border-t border-border pt-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="share-label">Label (optional)</Label>
-              <Input
-                id="share-label"
-                value={label}
-                placeholder="e.g. Investor update"
-                onChange={(event) => setLabel(event.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="share-expiry">Expires</Label>
-              <Select
-                id="share-expiry"
-                value={expiry}
-                onChange={(event) => setExpiry(event.target.value)}
-              >
-                {EXPIRY_CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
+    <Modal onClose={onClose} title={`Share “${dashboardName}”`} description="Anyone with the link sees these widgets, read-only and without an account." className="max-w-lg">
+      {!canShare ? (
+        <p className="rounded-panel bg-muted p-4">
+          Read-only links are not part of the {listing?.planName || "current"} plan. Upgrade to Team to send a live view instead of a screenshot.
+        </p>
+      ) : !canManage ? (
+        <p className="text-muted-foreground">Only admins can create or revoke links. Ask one if this dashboard needs a change.</p>
+      ) : (
+        <>
+          {freshLink ? <CopyField once label="New share link" value={freshLink} /> : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="share-label" label="Label (optional)">
+              <Input id="share-label" value={label} placeholder="Investor update" onChange={(e) => setLabel(e.target.value)} />
+            </Field>
+            <Field id="share-expiry" label="Expires">
+              <Select id="share-expiry" value={expiry} onChange={(e) => setExpiry(Number(e.target.value))}>
+                <option value={0}>Until I revoke it</option>
+                {[7, 30, 90].map((days) => <option key={days} value={days}>After {days} days</option>)}
               </Select>
-            </div>
-
-            <label
-              className="flex items-center justify-between gap-3 text-sm"
-              htmlFor="share-white-label"
-            >
-              <span>
-                <span className="font-medium">White-label</span>
-                <span className="block text-xs text-muted-foreground">
-                  {canWhiteLabel
-                    ? "Hide Bussola branding on the shared page."
-                    : "Team plan and self-hosted only."}
-                </span>
-              </span>
-              <Switch
-                id="share-white-label"
-                checked={whiteLabel}
-                disabled={!canWhiteLabel}
-                onCheckedChange={setWhiteLabel}
-              />
-            </label>
-
-            <Button
-              type="button"
-              className="w-full"
-              onClick={create}
-              disabled={creating}
-            >
-              <LinkIcon className="size-4" />
-              {creating ? "Creating…" : "Create link"}
-            </Button>
+            </Field>
           </div>
-        ) : null}
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="font-medium">White-label</span>
+              <span className="block text-xs text-muted-foreground">
+                {listing?.canWhiteLabel ? "Hide Bussola branding on the shared page." : "Team plan and self-hosted only."}
+              </span>
+            </span>
+            <Switch checked={whiteLabel} disabled={!listing?.canWhiteLabel} onCheckedChange={setWhiteLabel} />
+          </label>
+          <Button className="w-full" onClick={() => void create()} disabled={creating}>{creating ? "Creating…" : "Create link"}</Button>
+        </>
+      )}
 
-        <div className="space-y-2 border-t border-border pt-4">
-          <p className="text-sm font-medium">
-            Active links {active.length ? `(${active.length})` : ""}
-          </p>
-          {loading ? (
-            <Skeleton className="h-10 w-full" />
-          ) : active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No live links for this dashboard.
-            </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {active.map((share) => (
-                <li
-                  key={share.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm">
-                      {share.label || (
-                        <span className="font-mono text-xs">
-                          {share.tokenPrefix}…
-                        </span>
-                      )}
-                      {share.whiteLabel ? (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          white-label
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {share.viewCount} view{share.viewCount === 1 ? "" : "s"}
-                      {share.expiresAt
-                        ? ` · expires ${format(new Date(share.expiresAt), "d MMM yyyy")}`
-                        : " · no expiry"}
-                    </p>
-                  </div>
-                  {canManage ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Revoke link ${share.label || `${share.tokenPrefix}…`}`}
-                      onClick={() => revoke(share.id)}
-                    >
-                      <ProhibitIcon className="size-4" />
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {listing === undefined ? <Loading label="Loading links" /> : active.length ? (
+        <ul className="rows">
+          {active.map((share) => {
+            const name = share.label || `${share.tokenPrefix}…`;
+            return (
+              <li key={share.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {plural(share.viewCount, "view")}, {share.expiresAt ? `expires ${fullDate(share.expiresAt)}` : "no expiry"}
+                  </p>
+                </div>
+                {share.whiteLabel ? <Badge>White-label</Badge> : null}
+                {canManage ? <IconButton label={`Revoke link ${name}`} onClick={() => void revoke(share.id)}><ProhibitIcon aria-hidden /></IconButton> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="text-muted-foreground">No live links for this dashboard.</p>}
+    </Modal>
   );
-}
-
-/** Absolute, so what is copied works wherever it is pasted. */
-function shareUrl(token: string): string {
-  const origin =
-    typeof window === "undefined" ? "" : window.location.origin;
-  return `${origin}/share/${token}`;
 }

@@ -1,175 +1,114 @@
 "use client";
 
-import {
-  ArrowSquareOutIcon,
-  DotsSixVerticalIcon,
-  GearSixIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { SourceIcon } from "@/components/brand/source-icons";
-import { PROVIDER_CATALOG } from "@/lib/connectors/catalog";
+import Link from "next/link";
+import { ArrowSquareOutIcon, DotsSixVerticalIcon, GearSixIcon, TrashIcon } from "@phosphor-icons/react";
+import { Loading } from "@/components/brand/mark";
+import { SourceIcon, getSourceMeta } from "@/components/brand/source-icons";
+import { IconButton, pill } from "@/components/ui/button";
+import { ConnectPrompt, Message, Note, sourceName } from "@/components/dashboard/widgets/kit";
+import { READ_THROUGH_WIDGETS, renderSnapshotWidget } from "@/components/dashboard/widgets/renderers";
+import { applyWidgetConfig, type WidgetConfig } from "@/lib/widgets/config";
+import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
+import type { CanvasWidgetDto } from "@/lib/widgets/serialize";
+import { isReadThroughType, readEnvelope, type SnapshotWidgetType } from "@/lib/widgets/snapshots";
+import { useWidgetData } from "@/lib/widgets/widget-data-store";
+import { relativeAge } from "@/lib/widgets/widget-format";
 import { cn } from "@/lib/utils";
-import { WidgetRenderer } from "@/components/dashboard/widget-renderer";
-import type { WidgetConfig } from "@/lib/widgets/config";
-import {
-  getWidgetDefinition,
-  type WidgetType,
-} from "@/lib/widgets/registry";
 
-type WidgetFrameProps = {
-  id: string;
-  type: WidgetType;
-  title?: string | null;
-  /** Which connection feeds this block. Null means the provider's default. */
-  connectionId?: string | null;
-  config?: WidgetConfig;
-  /** The connection's own name, shown when several could answer. */
+type BodyProps = { type: WidgetType; connectionId?: string | null; config?: WidgetConfig };
+
+/** A widget's content, with everything that is the same for all of them around it. */
+export function WidgetBody({ type, connectionId, config = {} }: BodyProps) {
+  if (isReadThroughType(type)) {
+    const ReadThrough = READ_THROUGH_WIDGETS[type];
+    // Keyed on the connection: a cursor belongs to one account.
+    return <ReadThrough key={connectionId ?? "default"} connectionId={connectionId} config={config} />;
+  }
+  return <SnapshotWidget type={type} connectionId={connectionId} config={config} />;
+}
+
+function SnapshotWidget({ type, connectionId, config }: { type: SnapshotWidgetType; connectionId?: string | null; config: WidgetConfig }) {
+  const { data, error, loading } = useWidgetData(type, connectionId);
+  if (loading) return <Loading label="Loading widget" />;
+  // One failed poll does not take away figures that are already on screen.
+  if (!data) return error ? <Message title={error} action={{ href: "/connections", label: "Check Connections" }} /> : null;
+
+  const { needsConnection, provider = getWidgetDefinition(type)?.provider, _sync: sync, _demo: demo } = readEnvelope(data);
+  if (needsConnection) return <ConnectPrompt provider={provider} />;
+  // The worker gave up on this source, so its last snapshot must not pass for current.
+  if (sync?.disabled) {
+    return <Message title={sync.lastError || "Syncing stopped for this source."} action={{ href: "/connections", label: "Reconnect" }} />;
+  }
+
+  // Sample rows belong to no connection, so a chosen set would hide them all.
+  const view = applyWidgetConfig(type, demo ? { ...config, connectionIds: undefined } : config, data);
+  const synced = relativeAge(sync?.fetchedAt);
+  return (
+    <>
+      {demo ? (
+        <div className="mb-2 flex shrink-0 items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Demo data</span>
+          <Link href="/connections" className="truncate font-medium text-foreground underline-offset-4 hover:underline">
+            Connect {sourceName(provider)}
+          </Link>
+        </div>
+      ) : null}
+      {sync?.stale || error ? <div className="mb-2"><Note>{synced ? `Last updated ${synced}` : (error ?? "Out of date")}</Note></div> : null}
+      {/* Scope, limit and range narrow the snapshot all widgets of a source share. */}
+      <div className="flex min-h-0 flex-1 flex-col">{renderSnapshotWidget(type, view)}</div>
+    </>
+  );
+}
+
+/** Names these widgets once shipped with, stored back when the title was copied at creation. */
+const LEGACY_TITLES = new Set([
+  "Railway Tracker", "Railway Uptime", "Supabase Health", "Netlify Tracker", "Qonto Balance", "Qonto Transactions",
+]);
+
+export function WidgetFrame({ widget, sourceLabel, editing, onConfigure, onRemove }: {
+  widget: CanvasWidgetDto;
+  /** The account's own name, when several could be feeding this widget. */
   sourceLabel?: string | null;
-  editMode: boolean;
-  onRemove: (id: string) => void;
-  onConfigure?: (id: string) => void;
-};
-
-export function WidgetFrame({
-  id,
-  type,
-  title,
-  connectionId,
-  config,
-  sourceLabel,
-  editMode,
-  onRemove,
-  onConfigure,
-}: WidgetFrameProps) {
+  editing?: boolean;
+  onConfigure?: () => void;
+  onRemove?: () => void;
+}) {
+  const type = widget.widgetType as WidgetType;
   const def = getWidgetDefinition(type);
-  // Prefer live registry name when the stored title is a legacy default.
-  const legacyTitles: Partial<Record<WidgetType, string[]>> = {
-    "railway-tracker": [
-      "Railway Tracker",
-      "Railway Uptime",
-      "Deploy Health",
-    ],
-    "supabase-health": ["Supabase Health", "Project Health"],
-    "netlify-tracker": ["Netlify Tracker", "Deploy Health"],
-    "qonto-balance": ["Qonto Balance", "Cash Balance"],
-    "qonto-transactions": ["Qonto Transactions", "Recent Transactions"],
-  };
-  const legacy = legacyTitles[type];
-  const heading =
-    legacy && (!title || legacy.includes(title))
-      ? def?.name || type
-      : title || def?.name || type;
-  const sourceName =
-    def && def.provider !== "multi"
-      ? PROVIDER_CATALOG[def.provider].name
-      : "source";
-
-  const subtitle =
-    [sourceLabel, config?.scope].filter(Boolean).join(" · ") || null;
+  const heading = (widget.title && !LEGACY_TITLES.has(widget.title) && widget.title) || def?.name || type;
+  const narrowed = [sourceLabel, widget.config.scope].filter(Boolean).join(", ");
 
   return (
-    <div
-      className={cn(
-        "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
-        editMode && "border-dashed",
-      )}
-    >
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 py-2",
-          editMode && "drag-handle cursor-grab active:cursor-grabbing",
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {editMode ? (
-            <DotsSixVerticalIcon
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
+    <article className={cn("panel flex h-full min-h-0 flex-col overflow-hidden", editing && "border-almond/60")}>
+      <header className={cn("flex h-11 shrink-0 items-center gap-2 pr-1.5 pl-4", editing && "drag-handle cursor-grab active:cursor-grabbing")}>
+        {editing ? <DotsSixVerticalIcon className="-ml-1.5 size-4 shrink-0 text-muted-foreground max-lg:hidden" aria-hidden /> : null}
+        {def ? <SourceIcon provider={def.provider} className="size-4" decorative /> : null}
+        <h2 className="truncate text-sm font-medium">{heading}</h2>
+        {narrowed ? <Note>{narrowed}</Note> : null}
+        <div className="ml-auto flex shrink-0 items-center">
+          {editing ? (
+            <>
+              <IconButton label={`Configure ${heading}`} onClick={onConfigure}><GearSixIcon aria-hidden /></IconButton>
+              <IconButton label={`Remove ${heading}`} onClick={onRemove}><TrashIcon aria-hidden /></IconButton>
+            </>
           ) : null}
-          {def ? (
-            <SourceIcon provider={def.provider} className="size-3.5" />
-          ) : null}
-          {/* A heading, so a screen reader can jump from widget to widget. */}
-          <h2 className="truncate text-sm font-medium">{heading}</h2>
-          {/*
-            Which account, and what it is narrowed to.
-            Only shown when it is not the obvious default: on a canvas with one
-            Stripe account and no filter, saying so on every block is noise.
-          */}
-          {subtitle ? (
-            <span className="shrink-0 truncate text-xs text-muted-foreground">
-              {subtitle}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
           {def?.sourceUrl ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <a
-                    href={def.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${heading} in ${sourceName}`}
-                    // The header doubles as the drag handle in edit mode, so
-                    // keep the press from starting a drag instead of a click.
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onMouseDown={(event) => event.stopPropagation()}
-                    className={cn(
-                      buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                      "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <ArrowSquareOutIcon className="size-3.5" aria-hidden />
-                  </a>
-                }
-              />
-              <TooltipContent>Open in {sourceName}</TooltipContent>
-            </Tooltip>
-          ) : null}
-          {editMode && onConfigure ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={`Configure ${heading}`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={() => onConfigure(id)}
+            <a
+              href={def.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${heading} in ${getSourceMeta(def.provider).title}`}
+              title={`Open in ${getSourceMeta(def.provider).title}`}
+              className={pill({ variant: "ghost", size: "icon" })}
             >
-              <GearSixIcon className="size-3.5" aria-hidden />
-            </Button>
-          ) : null}
-          {editMode ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={`Remove ${heading}`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={() => onRemove(id)}
-            >
-              <TrashIcon className="size-3.5" aria-hidden />
-            </Button>
+              <ArrowSquareOutIcon aria-hidden />
+            </a>
           ) : null}
         </div>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-4">
+        <WidgetBody type={type} connectionId={widget.connectionId} config={widget.config} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
-        <WidgetRenderer
-          type={type}
-          connectionId={connectionId}
-          config={config}
-        />
-      </div>
-    </div>
+    </article>
   );
 }

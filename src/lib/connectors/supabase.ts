@@ -375,7 +375,7 @@ export async function fetchSupabaseDashboard(
       provider: "supabase" as const,
       status,
       detail: p.region
-        ? `${friendlyStatusLabel(status)} · ${p.region}`
+        ? `${friendlyStatusLabel(status)}, ${p.region}`
         : friendlyStatusLabel(status),
       updatedAt: p.created_at,
     };
@@ -487,7 +487,7 @@ export async function fetchSupabaseDashboard(
       total: requestTotal,
       days: 7,
       label: usageAvailable
-        ? `Across ${detailProjects.length} project${detailProjects.length === 1 ? "" : "s"} · 7 days`
+        ? `Across ${detailProjects.length} project${detailProjects.length === 1 ? "" : "s"}, 7 days`
         : "No usage data yet",
     },
     advisors: advisorSummary,

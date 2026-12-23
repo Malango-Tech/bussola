@@ -1,453 +1,169 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ResponsiveGridLayout,
-  useContainerWidth,
-  type Layout,
-  type ResponsiveLayouts,
-} from "react-grid-layout";
+import { useRouter } from "next/navigation";
+import type { Layout } from "react-grid-layout";
 import { toast } from "sonner";
-import {
-  ArrowLeftIcon,
-  FloppyDiskIcon,
-  PencilSimpleIcon,
-  ShareNetworkIcon,
-  StarIcon,
-} from "@phosphor-icons/react";
-import { EmptyState, PageHeader } from "@/components/layout/page";
-import { Button } from "@/components/ui/button";
-import { AddWidgetSheet } from "@/components/dashboard/add-widget-sheet";
-import { ShareDialog } from "@/components/dashboard/share-dialog";
-import { WidgetFrame } from "@/components/dashboard/widget-frame";
-import { WidgetSettingsDialog } from "@/components/dashboard/widget-settings-dialog";
-import { useCurrentDashboard } from "@/components/layout/current-dashboard-context";
+import { CaretDownIcon, CheckIcon, PencilSimpleIcon, PlusIcon, ShareNetworkIcon, StarIcon, TextTIcon } from "@phosphor-icons/react";
+import { DashboardNameDialog } from "@/app/(app)/dashboards/name-dialog";
 import { starDashboardAction } from "@/app/(app)/dashboards/actions";
-import type { WidgetConfig } from "@/lib/widgets/config";
-import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
-import { refreshAllWidgets } from "@/lib/widgets/widget-data-store";
+import { api, plural } from "@/components/api-client";
+import { WidgetFrame } from "@/components/dashboard/widget-frame";
+import { WidgetGrid } from "@/components/dashboard/widget-grid";
+import type { WidgetPatch } from "@/components/dashboard/widget-settings-dialog";
+import { EmptyState, PageHeader } from "@/components/layout/page";
+import { Button, IconButton } from "@/components/ui/button";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import type { Provider } from "@/lib/providers";
-import { cn } from "@/lib/utils";
-import "react-grid-layout/css/styles.css";
+import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
+import type { CanvasWidgetDto } from "@/lib/widgets/serialize";
+import { refreshAllWidgets } from "@/lib/widgets/widget-data-store";
 
-export type CanvasWidget = {
-  id: string;
-  widgetType: string;
-  title?: string | null;
-  connectionId: string | null;
-  config: WidgetConfig;
-  layout: { i: string; x: number; y: number; w: number; h: number };
-};
+// Behind a click, so the canvas does not carry them.
+const AddWidgetSheet = dynamic(() => import("./add-widget-sheet").then((m) => m.AddWidgetSheet), { ssr: false });
+const WidgetSettingsDialog = dynamic(() => import("./widget-settings-dialog").then((m) => m.WidgetSettingsDialog), { ssr: false });
+const ShareDialog = dynamic(() => import("./share-dialog").then((m) => m.ShareDialog), { ssr: false });
 
 /** Just enough of a connection to name it in a picker. */
-export type ConnectionOption = {
-  id: string;
-  provider: Provider;
-  label: string;
-};
+export type ConnectionOption = { id: string; provider: Provider; label: string };
+export type DashboardOption = { id: string; name: string; starred: boolean };
 
-type DashboardCanvasProps = {
-  dashboardId: string;
-  name: string;
-  initialWidgets: CanvasWidget[];
-  initialStarred: boolean;
-  /** Whether this plan may create read-only links at all. */
+export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connections, canShare, startAdding }: {
+  dashboard: DashboardOption;
+  /** Every dashboard, for the switcher behind the title. */
+  dashboards: DashboardOption[];
+  initialWidgets: CanvasWidgetDto[];
+  connections: ConnectionOption[];
   canShare: boolean;
-};
-
-export function DashboardCanvas({
-  dashboardId,
-  name,
-  initialWidgets,
-  initialStarred,
-  canShare,
-}: DashboardCanvasProps) {
+  /** Open the gallery at once: a new dashboard has nothing else to offer. */
+  startAdding: boolean;
+}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { setCurrent } = useCurrentDashboard();
-  const { width, containerRef, mounted } = useContainerWidth();
-  const [editMode, setEditMode] = useState(false);
+  const url = `/api/dashboards/${dashboard.id}/widgets`;
   const [widgets, setWidgets] = useState(initialWidgets);
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  // A dashboard lands here fresh from creation with ?addWidget=1 — open the
-  // gallery immediately instead of making the user find the button.
-  const [addWidgetOpen, setAddWidgetOpen] = useState(
-    () => searchParams.get("addWidget") === "1",
-  );
-  const [starred, setStarred] = useState(initialStarred);
-  const [starring, setStarring] = useState(false);
-  const [connections, setConnections] = useState<ConnectionOption[]>([]);
-  const [settingsFor, setSettingsFor] = useState<string | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [open, setOpen] = useState<"add" | "share" | "rename" | null>(startAdding ? "add" : null);
+  const [configuring, setConfiguring] = useState<string | null>(null);
+  const [starring, startStar] = useTransition();
+  const close = () => setOpen(null);
 
-  /*
-   * The source picker needs to know what exists, and only the settings dialog
-   * uses it — but loading it there would refetch on every open. One fetch per
-   * canvas, reused by every widget's dialog.
-   */
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/connections");
-        if (!res.ok) return;
-        const json = (await res.json()) as { connections?: ConnectionOption[] };
-        if (!cancelled) setConnections(json.connections ?? []);
-      } catch {
-        // A canvas that cannot list connections still renders every widget;
-        // only the source picker degrades, so this is not worth a toast.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  /** The account behind a widget, named only when several could be. */
+  function sourceLabel(widget: CanvasWidgetDto) {
+    const provider = getWidgetDefinition(widget.widgetType)?.provider;
+    const candidates = connections.filter((c) => c.provider === provider);
+    if (candidates.length < 2) return null;
+    return (candidates.find((c) => c.id === widget.connectionId) ?? candidates[0]!).label;
+  }
 
-  /** How a widget's source should be labelled, when it is worth labelling. */
-  const sourceLabelFor = useCallback(
-    (widget: CanvasWidget): string | null => {
-      const def = getWidgetDefinition(widget.widgetType);
-      if (!def || def.provider === "multi") return null;
+  async function add(widgetType: WidgetType) {
+    const made = await api<{ widget: CanvasWidgetDto }>(url, { method: "POST", body: { widgetType }, fail: "Could not add the widget" });
+    if (!made?.widget) return;
+    setWidgets((prev) => [...prev, made.widget!]);
+    setEditing(true);
+    toast.success(`Added ${getWidgetDefinition(widgetType)?.name}`);
+  }
 
-      const forProvider = connections.filter((c) => c.provider === def.provider);
-      // With one connection there is nothing to disambiguate.
-      if (forProvider.length < 2) return null;
+  async function arrange(layout: Layout) {
+    const layouts = layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
+    const byId = new Map(layouts.map((item) => [item.i, item]));
+    setWidgets((prev) => prev.map((w) => ({ ...w, layout: byId.get(w.id) ?? w.layout })));
+    setSaving(true);
+    await api(url, { method: "PUT", body: { layouts }, fail: "Could not save the layout" });
+    setSaving(false);
+  }
 
-      const pinned = widget.connectionId
-        ? forProvider.find((c) => c.id === widget.connectionId)
-        : forProvider[0];
-      return pinned?.label ?? null;
-    },
-    [connections],
-  );
-
-  async function saveWidgetSettings(
-    widgetId: string,
-    patch: {
-      title: string | null;
-      connectionId: string | null;
-      config: WidgetConfig;
-    },
-  ): Promise<boolean> {
-    const res = await fetch(`/api/dashboards/${dashboardId}/widgets`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ widgetId, ...patch }),
-    });
-    const data = (await res.json()) as {
-      widget?: CanvasWidget;
-      error?: string;
-    };
-    if (!res.ok || !data.widget) {
-      toast.error(data.error || "Could not save widget settings");
-      return false;
-    }
-
-    setWidgets((prev) =>
-      prev.map((w) =>
-        w.id === widgetId ? { ...data.widget!, layout: w.layout } : w,
-      ),
-    );
-    // A repointed widget must not keep showing the old account's numbers
-    // until the next poll comes round.
+  async function configure(widgetId: string, patch: WidgetPatch) {
+    const saved = await api<{ widget: CanvasWidgetDto }>(url, { method: "PATCH", body: { widgetId, ...patch }, fail: "Could not save the widget settings" });
+    if (!saved?.widget) return false;
+    setWidgets((prev) => prev.map((w) => (w.id === widgetId ? { ...saved.widget!, layout: w.layout } : w)));
+    // A repointed widget must not show the old account until the next poll.
     refreshAllWidgets();
     return true;
   }
 
-  async function toggleStarred() {
-    const next = !starred;
-    setStarring(true);
-    setStarred(next);
-    const result = await starDashboardAction(dashboardId, next);
-    setStarring(false);
-    if (!result.ok) {
-      setStarred(!next);
-      toast.error(result.error);
-      return;
+  async function remove(id: string) {
+    if (await api(`${url}?widgetId=${id}`, { method: "DELETE", fail: "Could not remove the widget" })) {
+      setWidgets((prev) => prev.filter((w) => w.id !== id));
     }
-    router.refresh();
   }
 
-  useEffect(() => {
-    if (searchParams.get("addWidget") !== "1") return;
-    router.replace(`/dashboards/${dashboardId}`, { scroll: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The sidebar has no way to know a dynamic route's data on its own, so the
-  // open dashboard reports itself for the "current" sub-tab.
-  useEffect(() => {
-    setCurrent({ id: dashboardId, name });
-    return () => setCurrent(null);
-  }, [dashboardId, name, setCurrent]);
-
-  const layout: Layout = useMemo(
-    () =>
-      widgets.map((w) => {
-        const def = getWidgetDefinition(w.widgetType);
-        return {
-          i: w.id,
-          x: w.layout.x,
-          y: w.layout.y,
-          w: w.layout.w,
-          h: w.layout.h,
-          minW: def?.minW ?? 2,
-          minH: def?.minH ?? 2,
-          static: !editMode,
-        };
-      }),
-    [widgets, editMode],
-  );
-
-  const layouts: ResponsiveLayouts = useMemo(
-    () => ({ lg: layout, md: layout, sm: layout }),
-    [layout],
-  );
-
-  const persistLayout = useCallback(
-    async (next: Layout) => {
-      setSaving(true);
-      const res = await fetch(`/api/dashboards/${dashboardId}/widgets`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          layouts: next.map((item) => ({
-            i: item.i,
-            x: item.x,
-            y: item.y,
-            w: item.w,
-            h: item.h,
-          })),
-        }),
-      });
-      setSaving(false);
-      if (!res.ok) {
-        toast.error("Failed to save layout");
-      }
-    },
-    [dashboardId],
-  );
-
-  async function addWidget(type: WidgetType) {
-    const res = await fetch(`/api/dashboards/${dashboardId}/widgets`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ widgetType: type }),
+  function toggleStar() {
+    startStar(async () => {
+      const result = await starDashboardAction(dashboard.id, !dashboard.starred);
+      if (!result.ok) toast.error(result.error);
     });
-    const data = (await res.json()) as {
-      widget?: CanvasWidget;
-      error?: string;
-    };
-    if (!res.ok || !data.widget) {
-      toast.error(data.error || "Failed to add widget");
-      return;
-    }
-    setWidgets((prev) => [...prev, data.widget!]);
-    setEditMode(true);
-    toast.success("Widget added");
   }
 
-  async function removeWidget(id: string) {
-    const res = await fetch(
-      `/api/dashboards/${dashboardId}/widgets?widgetId=${id}`,
-      { method: "DELETE" },
-    );
-    if (!res.ok) {
-      toast.error("Failed to remove widget");
-      return;
-    }
-    setWidgets((prev) => prev.filter((w) => w.id !== id));
-  }
-
-  const settingsWidget = settingsFor
-    ? widgets.find((w) => w.id === settingsFor) ?? null
-    : null;
-
-  const widgetCount = widgets.length;
-  const description = editMode
-    ? "Drag and resize blocks — changes save automatically."
-    : widgetCount === 0
-      ? "No widgets yet."
-      : `${widgetCount} widget${widgetCount === 1 ? "" : "s"}.`;
+  const target = widgets.find((w) => w.id === configuring);
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        <Link
-          href="/dashboards"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-4" />
-          Dashboards
-        </Link>
-        <PageHeader
-          title={name}
-          description={description}
-          actions={
-            <>
-              {saving ? (
-                <span className="text-xs text-muted-foreground">Saving…</span>
-              ) : null}
-              <AddWidgetSheet
-                open={addWidgetOpen}
-                onOpenChange={setAddWidgetOpen}
-                onAdd={addWidget}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Share dashboard"
-                onClick={() => setShareOpen(true)}
-              >
-                <ShareNetworkIcon className="size-4" aria-hidden />
+    <div className="space-y-6">
+      <PageHeader
+        title={
+          <Menu
+            trigger={
+              <button type="button" className="flex max-w-full items-center gap-2 rounded-control hover:text-muted-foreground aria-expanded:text-muted-foreground">
+                <span className="truncate">{dashboard.name}</span>
+                <CaretDownIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Switch dashboard" />
+              </button>
+            }
+          >
+            {dashboards.map((d) => (
+              <MenuItem key={d.id} render={<Link href={`/dashboards/${d.id}`} aria-current={d.id === dashboard.id ? "page" : undefined} />}>
+                <span className="flex-1 truncate">{d.name}</span>
+                {d.id === dashboard.id ? <CheckIcon aria-hidden /> : d.starred ? <StarIcon weight="fill" className="text-almond" aria-label="Starred" /> : null}
+              </MenuItem>
+            ))}
+            <div role="separator" className="my-1.5 border-t" />
+            <MenuItem onClick={() => setOpen("rename")}><TextTIcon aria-hidden />Rename this dashboard</MenuItem>
+          </Menu>
+        }
+        description={editing ? (saving ? "Saving…" : <><span className="max-lg:hidden">Drag to move, pull a corner to resize. </span>Changes save by themselves.</>) : plural(widgets.length, "widget")}
+        actions={
+          <>
+            <IconButton label={dashboard.starred ? "Unstar dashboard" : "Star dashboard"} aria-pressed={dashboard.starred} disabled={starring} onClick={toggleStar}>
+              <StarIcon weight={dashboard.starred ? "fill" : "regular"} className={dashboard.starred ? "text-almond" : undefined} aria-hidden />
+            </IconButton>
+            <IconButton label="Share dashboard" onClick={() => setOpen("share")}><ShareNetworkIcon aria-hidden /></IconButton>
+            {widgets.length ? (
+              <Button variant="outline" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+                {editing ? <CheckIcon aria-hidden /> : <PencilSimpleIcon aria-hidden />}
+                {editing ? "Done" : "Edit"}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={starred ? "Unstar dashboard" : "Star dashboard"}
-                aria-pressed={starred}
-                disabled={starring}
-                onClick={toggleStarred}
-              >
-                <StarIcon
-                  className="size-4"
-                  weight={starred ? "fill" : "regular"}
-                  aria-hidden
-                />
-              </Button>
-              <Button
-                type="button"
-                variant={editMode ? "default" : "outline"}
-                onClick={() => setEditMode((v) => !v)}
-              >
-                {editMode ? (
-                  <FloppyDiskIcon className="size-4" />
-                ) : (
-                  <PencilSimpleIcon className="size-4" />
-                )}
-                {editMode ? "Done" : "Edit"}
-              </Button>
-            </>
-          }
-        />
-      </div>
+            ) : null}
+            <Button onClick={() => setOpen("add")}><PlusIcon aria-hidden />Add widget</Button>
+          </>
+        }
+      />
 
-      {widgets.length === 0 ? (
-        <EmptyState
-          title="Empty canvas"
-          description="Add a tracker or KPI block to start composing this dashboard."
-          action={
-            <Button type="button" onClick={() => setAddWidgetOpen(true)}>
-              Add widget
-            </Button>
-          }
-        />
+      {widgets.length ? (
+        <WidgetGrid widgets={widgets} editing={editing} onArrange={(layout) => void arrange(layout)}>
+          {(widget) => (
+            <WidgetFrame
+              widget={widget}
+              sourceLabel={sourceLabel(widget)}
+              editing={editing}
+              onConfigure={() => setConfiguring(widget.id)}
+              onRemove={() => void remove(widget.id)}
+            />
+          )}
+        </WidgetGrid>
       ) : (
-        <div
-          ref={containerRef}
-          className={cn("min-h-[420px]", editMode && "edit-mode-grid rounded-lg")}
-        >
-          {mounted ? (
-            <ResponsiveGridLayout
-              className="layout"
-              width={width}
-              layouts={layouts}
-              breakpoints={{ lg: 1024, md: 768, sm: 0 }}
-              cols={{ lg: 12, md: 8, sm: 4 }}
-              rowHeight={72}
-              margin={[16, 16] as const}
-              dragConfig={{
-                enabled: editMode,
-                handle: ".drag-handle",
-              }}
-              resizeConfig={{
-                enabled: editMode,
-              }}
-              onDragStop={(next) => {
-                setWidgets((prev) =>
-                  prev.map((w) => {
-                    const item = next.find((l) => l.i === w.id);
-                    if (!item) return w;
-                    return {
-                      ...w,
-                      layout: {
-                        i: w.id,
-                        x: item.x,
-                        y: item.y,
-                        w: item.w,
-                        h: item.h,
-                      },
-                    };
-                  }),
-                );
-                void persistLayout(next);
-              }}
-              onResizeStop={(next) => {
-                setWidgets((prev) =>
-                  prev.map((w) => {
-                    const item = next.find((l) => l.i === w.id);
-                    if (!item) return w;
-                    return {
-                      ...w,
-                      layout: {
-                        i: w.id,
-                        x: item.x,
-                        y: item.y,
-                        w: item.w,
-                        h: item.h,
-                      },
-                    };
-                  }),
-                );
-                void persistLayout(next);
-              }}
-            >
-              {widgets.map((widget) => (
-                <div key={widget.id}>
-                  <WidgetFrame
-                    id={widget.id}
-                    type={widget.widgetType as WidgetType}
-                    title={widget.title}
-                    connectionId={widget.connectionId}
-                    config={widget.config}
-                    sourceLabel={sourceLabelFor(widget)}
-                    editMode={editMode}
-                    onRemove={removeWidget}
-                    onConfigure={setSettingsFor}
-                  />
-                </div>
-              ))}
-            </ResponsiveGridLayout>
-          ) : null}
-        </div>
+        <EmptyState
+          title="Nothing on this canvas yet"
+          description="Pick a widget and it lands here, ready to drag into place."
+          action={<Button onClick={() => setOpen("add")}>Choose a widget</Button>}
+        />
       )}
 
-      {settingsWidget ? (
-        <WidgetSettingsDialog
-          widget={{
-            id: settingsWidget.id,
-            widgetType: settingsWidget.widgetType as WidgetType,
-            title: settingsWidget.title ?? null,
-            connectionId: settingsWidget.connectionId,
-            config: settingsWidget.config,
-          }}
-          connections={connections}
-          onClose={() => setSettingsFor(null)}
-          onSave={(patch) => saveWidgetSettings(settingsWidget.id, patch)}
-        />
-      ) : null}
-
-      {shareOpen ? (
-        <ShareDialog
-          dashboardId={dashboardId}
-          dashboardName={name}
-          canShare={canShare}
-          onClose={() => setShareOpen(false)}
-        />
+      {open === "add" ? <AddWidgetSheet connections={connections} onClose={close} onAdd={add} /> : null}
+      {open === "share" ? <ShareDialog dashboardId={dashboard.id} dashboardName={dashboard.name} canShare={canShare} onClose={close} /> : null}
+      {open === "rename" ? <DashboardNameDialog dashboard={dashboard} onClose={close} onDone={() => router.refresh()} /> : null}
+      {target ? (
+        <WidgetSettingsDialog widget={target} connections={connections} onClose={() => setConfiguring(null)} onSave={(patch) => configure(target.id, patch)} />
       ) : null}
     </div>
   );

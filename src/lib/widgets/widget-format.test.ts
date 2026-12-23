@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRate, relativeAge, toneBadgeVariant } from "./widget-format";
+import { formatRate, relativeAge } from "./widget-format";
 
 describe("relativeAge", () => {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -43,14 +43,5 @@ describe("formatRate", () => {
     expect(formatRate(0)).toBe("0%");
     expect(formatRate(70.37)).toBe("70.4%");
     expect(formatRate(3.7)).toBe("3.7%");
-  });
-});
-
-describe("toneBadgeVariant", () => {
-  it("gives every tone a distinct colour", () => {
-    expect(toneBadgeVariant("ok")).toBe("success");
-    expect(toneBadgeVariant("warn")).toBe("warning");
-    expect(toneBadgeVariant("error")).toBe("destructive");
-    expect(toneBadgeVariant("idle")).toBe("secondary");
   });
 });
