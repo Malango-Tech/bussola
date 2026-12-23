@@ -20,6 +20,8 @@ export type ProviderCatalogEntry = {
   docsUrl?: string;
   /** Label for the scope field, when the provider needs one. */
   orgSlugLabel?: string;
+  /** Shown when the provider itself has announced that it is shutting down. */
+  sunsetNote?: string;
   /** Shown on a coming-soon card. */
   soonNote?: string;
 };
@@ -83,6 +85,8 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     fields: ["apiKey"],
     hint: "An API key from Settings → API in your Lemon Squeezy dashboard.",
     docsUrl: "https://app.lemonsqueezy.com/settings/api",
+    sunsetNote:
+      "Lemon Squeezy stops processing payments on March 31, 2027 and takes no new stores.",
   },
   resend: {
     provider: "resend",

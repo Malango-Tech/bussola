@@ -103,6 +103,11 @@ export function ConnectionCard({
           <p className="mt-0.5 text-xs text-muted-foreground text-balance">
             {entry.tagline}
           </p>
+          {entry.sunsetNote ? (
+            <p className="mt-1 text-xs text-destructive text-balance">
+              {entry.sunsetNote}
+            </p>
+          ) : null}
         </div>
       </div>
 

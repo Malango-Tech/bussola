@@ -27,7 +27,7 @@
     try {
       if (theme) localStorage.setItem("bussola-theme", theme);
       else localStorage.removeItem("bussola-theme");
-    } catch (_) {
+    } catch {
       /* private mode — the toggle still works for this page view */
     }
     document.querySelectorAll(".theme-toggle").forEach(function (btn) {
