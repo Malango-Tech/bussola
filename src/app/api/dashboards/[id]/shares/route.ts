@@ -99,7 +99,6 @@ export async function POST(request: Request, { params }: Params) {
         // The only time this is ever returned. It is not stored in a form
         // anything can read back, so a lost link must be revoked and remade.
         token: minted.token,
-        downgraded: Boolean(parsed.data.whiteLabel) && !whiteLabel,
       },
       { status: 201 },
     );

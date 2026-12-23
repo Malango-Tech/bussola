@@ -48,7 +48,7 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
 
   async function create() {
     setCreating(true);
-    const made = await api<{ token: string; downgraded: boolean }>(url, {
+    const made = await api<{ token: string }>(url, {
       method: "POST",
       body: { label: label.trim() || undefined, whiteLabel, expiresInDays: expiry || undefined },
       fail: "Could not create the link",
@@ -57,7 +57,6 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
     if (!made?.token) return;
     setFreshLink(`${window.location.origin}/share/${made.token}`);
     setLabel("");
-    if (made.downgraded) toast("Link created with Bussola branding. Your plan does not include white-label links.");
     await reload();
   }
 
@@ -91,13 +90,12 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
               </Select>
             </Field>
           </div>
-          <label className="flex items-center justify-between gap-3">
-            <span>
-              <span className="font-medium">Hide Bussola branding</span>
-              {listing && !listing.canWhiteLabel ? <span className="block text-xs text-muted-foreground">Not in your plan</span> : null}
-            </span>
-            <Switch checked={whiteLabel} disabled={!listing?.canWhiteLabel} onCheckedChange={setWhiteLabel} />
-          </label>
+          {listing?.canWhiteLabel ? (
+            <label className="flex items-center justify-between gap-3 font-medium">
+              Hide Bussola branding
+              <Switch checked={whiteLabel} onCheckedChange={setWhiteLabel} />
+            </label>
+          ) : null}
           <Button className="w-full" onClick={() => void create()} disabled={creating}>{creating ? "Creating…" : "Create link"}</Button>
         </>
       )}

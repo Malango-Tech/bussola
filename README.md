@@ -292,7 +292,8 @@ writes the set out explicitly.
 
 Links carry an optional expiry, count views, and revoke to a timestamp rather
 than a delete, so the record of what was shared survives. White-label removes
-the Bussola mark for client reporting.
+the Bussola mark for client reporting. A plan that no longer includes links
+pauses them: they answer 404 until it does again.
 
 ## Rate limits
 
@@ -388,8 +389,8 @@ merely unused.
 | Connectors | Unlimited | Unlimited | Unlimited |
 | Seats | 1 | 1 | 5, then €8/seat |
 | History | 7 days | 30 days | 12 months |
-| Share links | — | — | Unlimited, white-label |
-| Alerts | — | Email | Email · Slack · Discord |
+| Share links | — | Unlimited | Unlimited, white-label |
+| Alerts | — | Email · Slack · Discord | Email · Slack · Discord |
 | MCP server | — | Yes | Yes, org-wide config |
 
 Team is defined but not offered yet, because extra seats cannot be bought: leave

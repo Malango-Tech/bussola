@@ -28,7 +28,7 @@ const SHARES = {
     },
   ],
   canWhiteLabel: false,
-  planName: "Team",
+  planName: "Solo",
 };
 
 beforeEach(() => {
@@ -70,6 +70,8 @@ describe("ShareDialog", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
     expect(screen.queryByText(/Only admins can create or revoke links/)).toBeNull();
+    // Not in this plan, so not offered.
+    expect(screen.queryByText("Hide Bussola branding")).toBeNull();
   });
 
   it("shows a member the live links, but no controls, and says why", async () => {
