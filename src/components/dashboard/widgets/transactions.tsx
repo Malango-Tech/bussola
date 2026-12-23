@@ -74,7 +74,7 @@ export function Transactions({ connectionId, limit = 25 }: { connectionId?: stri
 
   if (!rows) {
     return failed
-      ? <Message title="Couldn’t load transactions. Try reconnecting Qonto." action={{ href: "/connections", label: "Check Connections" }} />
+      ? <Message title="Couldn’t load transactions. Try reconnecting Qonto." fix="Check Connections" />
       : <Loading label="Loading transactions" />;
   }
   if (rows.length === 0) return <Message title="No recent transactions." />;

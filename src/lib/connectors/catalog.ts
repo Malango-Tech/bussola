@@ -162,7 +162,3 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     soonNote: "Planned",
   },
 };
-
-export function catalogEntry(provider: Provider): ProviderCatalogEntry {
-  return PROVIDER_CATALOG[provider];
-}

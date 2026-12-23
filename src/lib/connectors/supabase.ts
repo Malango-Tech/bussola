@@ -498,13 +498,3 @@ export async function fetchSupabaseDashboard(
     }),
   };
 }
-
-/** Back-compat for status-board and older callers. */
-export async function fetchSupabaseProjects(apiKey: string): Promise<{
-  items: StatusItem[];
-  healthy: number;
-  total: number;
-}> {
-  const dash = await fetchSupabaseDashboard(apiKey);
-  return { items: dash.items, healthy: dash.healthy, total: dash.total };
-}

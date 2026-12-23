@@ -27,11 +27,13 @@ let boundToSecondToken: string;
 
 const SNAPSHOT = {
   _v: 1,
-  balances: [{ accountName: "Main", balance: 1000, currency: "EUR" }],
   liquidity: { currency: "EUR", booked: 1000, available: 900 },
   cashflow30d: { currency: "EUR", inflow: 5000, outflow: 4000 },
   balanceHistory: { currency: "EUR", days: 30, points: [] },
 };
+
+/** Different per connection, so an answer shows which account it came from. */
+const balancesOf = (name: string) => [{ accountName: name, balance: 1000, currency: "EUR" }];
 
 async function get(token: string, query: Record<string, string>) {
   const url = new URL(`http://localhost/api/share/${token}/data`);
@@ -79,13 +81,13 @@ beforeAll(async () => {
       organizationId,
       connectionId: connection.id,
       kind: "dashboard",
-      payloadJson: JSON.stringify({ ...SNAPSHOT, label }),
+      payloadJson: JSON.stringify({ ...SNAPSHOT, balances: balancesOf(label) }),
     });
     return connection.id;
   };
   // Created first, so it is the provider's default.
-  defaultConnection = await connect("Default account");
-  secondConnection = await connect("Second account");
+  defaultConnection = await connect("Default books");
+  secondConnection = await connect("Second books");
 
   const share = async (
     widgets: Array<{ type: string; connectionId: string | null }>,
@@ -134,8 +136,18 @@ describe("GET /api/share/[token]/data", () => {
   it("serves the shared widget", async () => {
     const { status, body } = await get(balanceOnlyToken, { type: "qonto-balance" });
     expect(status).toBe(200);
-    expect(body.balances).toEqual(SNAPSHOT.balances);
+    expect(body.balances).toEqual(balancesOf("Default books"));
     expect(body.liquidity).toEqual(SNAPSHOT.liquidity);
+  });
+
+  it("keeps what the provider complained about to the owner", async () => {
+    const { getDb } = await import("@/lib/db");
+    const { connections } = await import("@/lib/db/schema");
+    const { eq } = await import("drizzle-orm");
+    await (await getDb()).update(connections).set({ lastError: "401 from api.acme.internal" }).where(eq(connections.id, defaultConnection));
+    const { body } = await get(balanceOnlyToken, { type: "qonto-balance" });
+    expect(Object.keys(body._sync).sort()).toEqual(["disabled", "fetchedAt", "lastError", "stale"]);
+    expect(JSON.stringify(body)).not.toMatch(/acme\.internal/);
   });
 
   it("trims the snapshot to the fields the shared widgets read", async () => {
@@ -144,7 +156,7 @@ describe("GET /api/share/[token]/data", () => {
     expect(body).not.toHaveProperty("balanceHistory");
     expect(body).not.toHaveProperty("label");
     // Frame metadata survives.
-    expect(body._sync).toMatchObject({ connectionId: defaultConnection });
+    expect(body.balances).toEqual(balancesOf("Default books"));
   });
 
   it("returns the same trimmed snapshot whichever type of the provider is asked for", async () => {
@@ -180,7 +192,7 @@ describe("GET /api/share/[token]/data", () => {
       connectionId: secondConnection,
     });
     expect(status).toBe(200);
-    expect(body._sync).toMatchObject({ connectionId: secondConnection });
+    expect(body.balances).toEqual(balancesOf("Second books"));
   });
 
   it("refuses a provider that is not on the dashboard", async () => {

@@ -22,10 +22,6 @@ export function RoleProvider({
   return <RoleContext.Provider value={role}>{children}</RoleContext.Provider>;
 }
 
-export function useRole(): MemberRole | null {
-  return useContext(RoleContext);
-}
-
 /**
  * Whether the current person may do something.
  *

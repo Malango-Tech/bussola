@@ -111,6 +111,8 @@ describe("under a flood of distinct keys", () => {
   });
 
   it("keeps a recently active caller's window through a flood", () => {
+    // The window is one second; a busy machine needs longer for the flood.
+    vi.useFakeTimers();
     for (let i = 0; i < 3; i += 1) rateLimit("share-data:honest", rule);
     for (let i = 0; i < 19_000; i += 1) rateLimit(`share-data:${i}`, rule);
     rateLimit("share-data:honest", rule);

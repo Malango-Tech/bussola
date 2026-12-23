@@ -432,15 +432,6 @@ export function getMetric(key: string): MetricDefinition | null {
   return BY_KEY.get(key) ?? null;
 }
 
-export function metricsForProvider(provider: Provider): MetricDefinition[] {
-  return METRICS.filter((metric) => metric.provider === provider);
-}
-
-/** Providers that have anything worth alerting on. */
-export function alertableProviders(): Provider[] {
-  return [...new Set(METRICS.map((metric) => metric.provider))];
-}
-
 /**
  * A metric value in the words a notification uses.
  *

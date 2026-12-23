@@ -137,8 +137,6 @@ export type SyncMeta = {
   stale?: boolean;
   disabled?: boolean;
   lastError?: string | null;
-  connectionId?: string;
-  connectionLabel?: string | null;
 };
 
 /**
@@ -258,11 +256,6 @@ export function readSyncMeta(payload: WirePayload): SyncMeta | undefined {
   if (typeof record.disabled === "boolean") meta.disabled = record.disabled;
   const lastError = optionalString(record.lastError);
   if (lastError !== undefined) meta.lastError = lastError;
-  if (typeof record.connectionId === "string") {
-    meta.connectionId = record.connectionId;
-  }
-  const connectionLabel = optionalString(record.connectionLabel);
-  if (connectionLabel !== undefined) meta.connectionLabel = connectionLabel;
   return meta;
 }
 

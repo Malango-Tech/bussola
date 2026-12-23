@@ -61,11 +61,6 @@ function failure(
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-export function isNotification(message: JsonRpcRequest): boolean {
-  // A JSON-RPC notification has no id and expects no reply.
-  return message.id === undefined;
-}
-
 export async function handleMessage(
   principal: McpPrincipal,
   message: unknown,

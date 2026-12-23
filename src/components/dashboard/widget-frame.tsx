@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowSquareOutIcon, DotsSixVerticalIcon, GearSixIcon, TrashIcon } from "@phosphor-icons/react";
 import { Loading } from "@/components/brand/mark";
 import { SourceIcon, getSourceMeta } from "@/components/brand/source-icons";
 import { IconButton, pill } from "@/components/ui/button";
-import { ConnectPrompt, Message, Note, sourceName } from "@/components/dashboard/widgets/kit";
+import { ConnectionsLink, ConnectPrompt, Message, Note, sourceName } from "@/components/dashboard/widgets/kit";
 import { READ_THROUGH_WIDGETS, renderSnapshotWidget } from "@/components/dashboard/widgets/renderers";
 import { applyWidgetConfig, type WidgetConfig } from "@/lib/widgets/config";
 import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
@@ -31,13 +30,13 @@ function SnapshotWidget({ type, connectionId, config }: { type: SnapshotWidgetTy
   const { data, error, loading } = useWidgetData(type, connectionId);
   if (loading) return <Loading label="Loading widget" />;
   // One failed poll does not take away figures that are already on screen.
-  if (!data) return error ? <Message title={error} action={{ href: "/connections", label: "Check Connections" }} /> : null;
+  if (!data) return error ? <Message title={error} fix="Check Connections" /> : null;
 
   const { needsConnection, provider = getWidgetDefinition(type)?.provider, _sync: sync, _demo: demo } = readEnvelope(data);
   if (needsConnection) return <ConnectPrompt provider={provider} />;
   // The worker gave up on this source, so its last snapshot must not pass for current.
   if (sync?.disabled) {
-    return <Message title={sync.lastError || "Syncing stopped for this source."} action={{ href: "/connections", label: "Reconnect" }} />;
+    return <Message title={sync.lastError || "Syncing stopped for this source."} fix="Reconnect" />;
   }
 
   // Sample rows belong to no connection, so a chosen set would hide them all.
@@ -48,9 +47,7 @@ function SnapshotWidget({ type, connectionId, config }: { type: SnapshotWidgetTy
       {demo ? (
         <div className="mb-2 flex shrink-0 items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>Demo data</span>
-          <Link href="/connections" className="truncate font-medium text-foreground underline-offset-4 hover:underline">
-            Connect {sourceName(provider)}
-          </Link>
+          <ConnectionsLink>Connect {sourceName(provider)}</ConnectionsLink>
         </div>
       ) : null}
       {sync?.stale || error ? <div className="mb-2"><Note>{synced ? `Last updated ${synced}` : (error ?? "Out of date")}</Note></div> : null}

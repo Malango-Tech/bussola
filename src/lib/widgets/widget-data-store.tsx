@@ -41,6 +41,9 @@ export function useWidgetDataEndpoint(): string {
   return useContext(EndpointContext);
 }
 
+/** True on a share page, where links into the app lead nowhere. */
+export const useIsShared = () => useWidgetDataEndpoint() !== DEFAULT_ENDPOINT;
+
 /**
  * One poll loop per source, shared across every widget reading it.
  *

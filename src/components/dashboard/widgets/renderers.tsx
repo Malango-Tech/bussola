@@ -122,7 +122,7 @@ const usage = (key: RailwayMetricSeries["key"], empty: string) => function Usage
 
 /** Does not say why: a restricted key is likely, but the same flag covers an outage. */
 const resendMissing = (what: string) => (
-  <Message title={`Resend didn’t return ${what}. A restricted API key is the usual cause — check the connection if it persists.`} action={{ href: "/connections", label: "Check connection" }} />
+  <Message title={`Resend didn’t return ${what}. A restricted API key is the usual cause — check the connection if it persists.`} fix="Check connection" />
 );
 
 type ResendMetrics = NonNullable<ServedSnapshot<"resend">["metrics"]>;
@@ -147,7 +147,7 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
   "railway-fleet": ({ fleet }) => {
     if (!fleet?.total) return <Message title="No Railway services found." />;
     const issues = fleet.crashed + fleet.degraded;
-    const hint = issues > 0 ? `${issues} need attention` : fleet.sleeping > 0 ? `${fleet.sleeping} sleeping` : "All services checked";
+    const hint = issues > 0 ? `${issues} ${issues === 1 ? "needs" : "need"} attention` : fleet.sleeping > 0 ? `${fleet.sleeping} sleeping` : "All services checked";
     return <Stat label="Healthy services" value={`${fleet.healthy}/${fleet.total}`} hint={hint} trend={fleet.healthy === fleet.total ? "All healthy" : undefined} tone="ok" />;
   },
   "railway-resources": ({ resources }) => {

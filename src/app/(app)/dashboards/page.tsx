@@ -1,6 +1,7 @@
 import { GettingStarted } from "./getting-started";
 import { EmptyState, PageHeader } from "@/components/layout/page";
 import { requirePageTenant } from "@/lib/auth/tenant";
+import { compact } from "@/lib/widgets/layout";
 import { getWidgetDefinition } from "@/lib/widgets/registry";
 import { DashboardCard, type DashboardSummary } from "./dashboard-card";
 import { CreateDashboard } from "./name-dialog";
@@ -20,7 +21,7 @@ export default async function DashboardsPage() {
       name,
       updatedAt,
       starred,
-      tiles: (tiles.get(id) ?? []).slice(0, 12).map(({ widgetType, x, y, w, h }) => ({
+      tiles: compact(tiles.get(id) ?? []).slice(0, 12).map(({ widgetType, x, y, w, h }) => ({
         provider: getWidgetDefinition(widgetType)?.provider ?? "multi", x, y, w, h,
       })),
     }))

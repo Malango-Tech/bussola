@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SourceIcon, getSourceMeta } from "@/components/brand/source-icons";
 import type { Tone } from "@/components/ui/button";
 import type { Provider } from "@/lib/providers";
+import { useIsShared } from "@/lib/widgets/widget-data-store";
 import { cn } from "@/lib/utils";
 import { statusStripSummary } from "./chart-summary";
 
@@ -164,12 +165,18 @@ export function DataTable<T>({ rows, columns, id, children }: {
   );
 }
 
+/** The way to a source's settings. A visitor on a share link has no such page, so they see none. */
+export function ConnectionsLink({ children }: { children: ReactNode }) {
+  if (useIsShared()) return null;
+  return <Link href="/connections" className="truncate font-medium text-foreground underline-offset-4 hover:underline">{children}</Link>;
+}
+
 /** One treatment for every "nothing to show": empty, failed, or not connected. */
-export function Message({ title, action }: { title: string; action?: { href: string; label: string } }) {
+export function Message({ title, fix }: { title: string; fix?: string }) {
   return (
     <div data-slot="widget-message" className="flex flex-1 flex-col items-center justify-center gap-1.5 px-3 text-center text-sm">
       <p className="text-balance text-muted-foreground">{title}</p>
-      {action ? <Link href={action.href} className="font-medium underline-offset-4 hover:underline">{action.label}</Link> : null}
+      {fix ? <ConnectionsLink>{fix}</ConnectionsLink> : null}
     </div>
   );
 }
@@ -177,5 +184,5 @@ export function Message({ title, action }: { title: string; action?: { href: str
 export const sourceName = (provider?: string) => (provider && provider !== "multi" ? getSourceMeta(provider).title : "a source");
 
 export function ConnectPrompt({ provider }: { provider?: string }) {
-  return <Message title={`Connect ${sourceName(provider)} to see this widget.`} action={{ href: "/connections", label: "Open Connections" }} />;
+  return <Message title={`Connect ${sourceName(provider)} to see this widget.`} fix="Open Connections" />;
 }

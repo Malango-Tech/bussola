@@ -1,57 +1,28 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { GridLayout, useContainerWidth, type Layout } from "react-grid-layout";
-import { getWidgetDefinition } from "@/lib/widgets/registry";
+import type { CSSProperties, ReactNode } from "react";
+import { compact } from "@/lib/widgets/layout";
 import type { CanvasWidgetDto } from "@/lib/widgets/serialize";
-import "react-grid-layout/css/styles.css";
 
-const ROW = 72;
-const GAP = 14;
-/** Below this the twelve columns stop working and widgets stack instead. */
-const MIN_WIDTH = 900;
+export const ROW = 72;
+export const GAP = 14;
+
+export type GridProps = { widgets: CanvasWidgetDto[]; children: (widget: CanvasWidgetDto) => ReactNode };
 
 /**
- * The canvas, for the app and for share pages.
- *
- * There is one saved layout, the twelve-column one. Narrow screens stack it in
- * reading order and never write back, so arranging on a phone cannot scramble
- * the desktop.
+ * The canvas at rest, for the app and for share pages: plain CSS, so it needs
+ * no measuring and no drag library. Below 900px the widgets stack in reading
+ * order. ArrangeGrid places them identically once editing starts.
  */
-export function WidgetGrid({ widgets, editing = false, onArrange, children }: {
-  widgets: CanvasWidgetDto[];
-  editing?: boolean;
-  onArrange?: (layout: Layout) => void;
-  children: (widget: CanvasWidgetDto) => ReactNode;
-}) {
-  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
-
+export function WidgetGrid({ widgets, children }: GridProps) {
   return (
-    <div ref={containerRef} className="min-h-96">
-      {!mounted ? null : width < MIN_WIDTH ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-3.5">
-          {[...widgets]
-            .sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)
-            .map((widget) => (
-              <div key={widget.id} style={{ height: widget.layout.h * ROW + (widget.layout.h - 1) * GAP }}>{children(widget)}</div>
-            ))}
-        </div>
-      ) : (
-        <GridLayout
-          width={width}
-          layout={widgets.map(({ widgetType, layout }) => {
-            const { minW = 2, minH = 2 } = getWidgetDefinition(widgetType) ?? {};
-            return { ...layout, minW, minH, static: !editing };
-          })}
-          gridConfig={{ cols: 12, rowHeight: ROW, margin: [GAP, GAP], containerPadding: [0, 0] }}
-          dragConfig={{ enabled: editing, handle: ".drag-handle", cancel: "a, button" }}
-          resizeConfig={{ enabled: editing }}
-          onDragStop={onArrange}
-          onResizeStop={onArrange}
-        >
-          {widgets.map((widget) => <div key={widget.id}>{children(widget)}</div>)}
-        </GridLayout>
-      )}
+    <div className="@container min-h-96">
+      <div className="grid auto-rows-auto grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-3.5 @min-[900px]:auto-rows-[72px] @min-[900px]:grid-cols-12">
+        {compact(widgets.map((widget) => ({ ...widget.layout, widget }))).map(({ x, y, w, h, widget }) => {
+          const style = { "--h": `${h * ROW + (h - 1) * GAP}px`, "--at": `${y + 1} / ${x + 1} / span ${h} / span ${w}` } as CSSProperties;
+          return <div key={widget.id} style={style} className="h-(--h) min-w-0 @min-[900px]:[grid-area:var(--at)]">{children(widget)}</div>;
+        })}
+      </div>
     </div>
   );
 }

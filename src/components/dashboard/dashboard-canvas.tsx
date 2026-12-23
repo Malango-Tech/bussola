@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { lazy, Suspense, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +24,7 @@ import { refreshAllWidgets } from "@/lib/widgets/widget-data-store";
 // Behind a click, so the canvas does not carry them.
 const AddWidgetSheet = dynamic(() => import("./add-widget-sheet").then((m) => m.AddWidgetSheet), { ssr: false });
 const WidgetSettingsDialog = dynamic(() => import("./widget-settings-dialog").then((m) => m.WidgetSettingsDialog), { ssr: false });
+const ArrangeGrid = lazy(() => import("./arrange-grid").then((m) => ({ default: m.ArrangeGrid })));
 const ShareDialog = dynamic(() => import("./share-dialog").then((m) => m.ShareDialog), { ssr: false });
 
 /** Just enough of a connection to name it in a picker. */
@@ -97,6 +98,15 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
     });
   }
 
+  const frame = (widget: CanvasWidgetDto) => (
+    <WidgetFrame
+      widget={widget}
+      sourceLabel={sourceLabel(widget)}
+      editing={editing}
+      onConfigure={() => setConfiguring(widget.id)}
+      onRemove={() => void remove(widget.id)}
+    />
+  );
   const target = widgets.find((w) => w.id === configuring);
 
   return (
@@ -140,17 +150,11 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
       />
 
       {widgets.length ? (
-        <WidgetGrid widgets={widgets} editing={editing} onArrange={(layout) => void arrange(layout)}>
-          {(widget) => (
-            <WidgetFrame
-              widget={widget}
-              sourceLabel={sourceLabel(widget)}
-              editing={editing}
-              onConfigure={() => setConfiguring(widget.id)}
-              onRemove={() => void remove(widget.id)}
-            />
-          )}
-        </WidgetGrid>
+        editing ? (
+          <Suspense fallback={<WidgetGrid widgets={widgets}>{frame}</WidgetGrid>}>
+            <ArrangeGrid widgets={widgets} onArrange={(layout) => void arrange(layout)}>{frame}</ArrangeGrid>
+          </Suspense>
+        ) : <WidgetGrid widgets={widgets}>{frame}</WidgetGrid>
       ) : (
         <EmptyState
           title="Nothing on this canvas yet"

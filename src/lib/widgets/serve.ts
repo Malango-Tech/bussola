@@ -183,8 +183,6 @@ async function serveDashboard(
       // Sync gave up on this connection; the credentials likely need replacing.
       disabled: !snapshot.syncEnabled,
       lastError: snapshot.lastError,
-      connectionId: snapshot.connectionId,
-      connectionLabel: snapshot.connectionLabel,
     },
   });
 }
