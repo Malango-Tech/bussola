@@ -3,7 +3,7 @@ import { isCloud } from "@/lib/edition";
 import { env } from "@/lib/env";
 
 /** Pinned so a Stripe-side default change cannot alter payload shapes silently. */
-const API_VERSION = "2026-08-26.dahlia";
+const API_VERSION = "2026-12-16.endive";
 
 let client: Stripe | undefined;
 

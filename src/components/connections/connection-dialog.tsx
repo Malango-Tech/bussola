@@ -124,7 +124,10 @@ export function ConnectionDialog({
           <DialogTitle>
             {isEdit ? `Update ${entry.name}` : `Connect ${entry.name}`}
           </DialogTitle>
-          <DialogDescription>{entry.tagline}</DialogDescription>
+          <DialogDescription>
+            {entry.tagline}
+            {entry.sunsetNote ? ` · ${entry.sunsetNote}` : ""}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

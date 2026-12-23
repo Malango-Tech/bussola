@@ -60,4 +60,22 @@ describe("Better Auth schema", () => {
       "activeOrganizationId",
     );
   });
+
+  // The other direction: a NOT NULL column without a default that Better Auth
+  // does not know about makes every insert into that table fail. Better Auth
+  // 1.7.3 dropped `account.issuer`, and that is how signup broke here.
+  it.each(Object.keys(tables))("requires nothing %s never writes", (model) => {
+    const known = new Set(["id", ...Object.keys(tables[model].fields)]);
+    const unwritten = Object.entries(getTableColumns(OURS[model] as never))
+      .filter(([name, column]) => {
+        const { notNull, hasDefault } = column as {
+          notNull: boolean;
+          hasDefault: boolean;
+        };
+        return notNull && !hasDefault && !known.has(name);
+      })
+      .map(([name]) => name);
+
+    expect(unwritten).toEqual([]);
+  });
 });
