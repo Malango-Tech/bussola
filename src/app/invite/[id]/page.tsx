@@ -1,96 +1,52 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/layout/auth-shell";
-import { Button } from "@/components/ui/button";
-import { AcceptInvitation } from "@/app/invite/[id]/accept-invitation";
+import { pill } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/tenant";
 import { resolveInvitation } from "@/lib/invites/resolve";
+import { AcceptInvitation } from "./accept-invitation";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ id: string }> };
-
-function Dead({ title, description }: { title: string; description: string }) {
+function Dead({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <AuthShell title={title} description={description}>
-      <Button render={<Link href="/login" />} className="w-full">
-        Go to sign in
-      </Button>
+    <AuthShell title={title} description={children}>
+      <Link href="/login" className={pill({ className: "w-full" })}>Go to sign in</Link>
     </AuthShell>
   );
 }
 
 /**
- * Accepting an invitation.
- *
- * Reachable without a session on purpose — the whole point is that the person
- * has not signed in yet, which is why this reads the invitation directly
- * rather than through Better Auth's `getInvitation` (that one requires a
- * session and would turn every first-time invitee away).
- *
- * The id is not the credential. It says who was invited and to what; accepting
- * goes through Better Auth, which checks that the signed-in account's email
- * matches the invited address, so a forwarded link cannot be redeemed by
- * whoever it was forwarded to.
+ * Accepting an invitation. Open without a session, since most invitees have no
+ * account yet. The id is not the credential: accepting checks that the signed-in
+ * email is the invited one, so a forwarded link is worth nothing.
  */
-export default async function InvitePage({ params }: Props) {
+export default async function InvitePage({ params }: PageProps<"/invite/[id]">) {
   const { id } = await params;
   const invitation = await resolveInvitation(id);
-
-  if (!invitation) {
-    return (
-      <Dead
-        title="This invitation could not be found"
-        description="The link may be incomplete. Ask whoever invited you to send it again."
-      />
-    );
-  }
-
+  if (!invitation) return <Dead title="This invitation could not be found">Ask for a new link.</Dead>;
+  const { email } = invitation;
   if (invitation.status !== "pending") {
-    return (
-      <Dead
-        title="This invitation has already been used"
-        description={`It was sent to ${invitation.email}. If that is you, sign in — you may already be a member.`}
-      />
-    );
+    return <Dead title="This invitation has already been used">It was sent to {email}.</Dead>;
   }
-
-  if (invitation.expiresAt < new Date()) {
-    return (
-      <Dead
-        title="This invitation has expired"
-        description={`It was sent to ${invitation.email}. Ask for a new one.`}
-      />
-    );
-  }
+  if (invitation.expiresAt < new Date()) return <Dead title="This invitation has expired">It was sent to {email}. Ask for a new one.</Dead>;
 
   const session = await getSession();
+  // Signing up is the common case; that screen links to signing in.
+  if (!session) redirect(`/signup?next=${encodeURIComponent(`/invite/${id}`)}`);
 
-  if (!session) {
-    // Signing up comes first, then straight back here. /signup rather than
-    // /login because the common case is someone with no account yet; the
-    // signup screen links to sign-in for the case where they already have one.
-    redirect(`/signup?next=${encodeURIComponent(`/invite/${id}`)}`);
+  const you = session.user.email;
+  if (you.toLowerCase() !== email.toLowerCase()) {
+    return (
+      <AuthShell title="This invitation is for someone else" description={`It was sent to ${email}. You are signed in as ${you}.`}>
+        <Link href="/dashboards" className={pill({ variant: "outline", className: "w-full" })}>Back to your dashboards</Link>
+      </AuthShell>
+    );
   }
-
-  const invitedYou =
-    session.user.email.toLowerCase() === invitation.email.toLowerCase();
-
   return (
-    <AuthShell
-      title={`Join ${invitation.organizationName}`}
-      description={
-        invitedYou
-          ? `${invitation.inviterName ?? "Someone"} invited you. You are signed in as ${session.user.email}.`
-          : `This invitation was sent to ${invitation.email}, but you are signed in as ${session.user.email}. Sign in with the invited address to accept it.`
-      }
-    >
-      <AcceptInvitation
-        invitationId={id}
-        organizationName={invitation.organizationName}
-        canAccept={invitedYou}
-      />
+    <AuthShell title={`Join ${invitation.organizationName}`} description={`You are signed in as ${you}.`}>
+      <AcceptInvitation invitationId={id} organizationName={invitation.organizationName} />
     </AuthShell>
   );
 }

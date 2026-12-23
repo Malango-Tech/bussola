@@ -49,13 +49,17 @@ export function widgetsRepo(ctx: TenantContext) {
       return rows.map((row) => row.widgetType);
     },
 
-    /** Widget types per dashboard, in layout order, for gallery thumbnails. */
+    /** Widgets per dashboard with their place, in layout order, for gallery thumbnails. */
     async listTypesByDashboard() {
       const db = await getDb();
       return db
         .select({
           dashboardId: dashboardWidgets.dashboardId,
           widgetType: dashboardWidgets.widgetType,
+          x: dashboardWidgets.layoutX,
+          y: dashboardWidgets.layoutY,
+          w: dashboardWidgets.layoutW,
+          h: dashboardWidgets.layoutH,
         })
         .from(dashboardWidgets)
         .where(eq(dashboardWidgets.organizationId, org))

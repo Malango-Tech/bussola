@@ -164,7 +164,7 @@ export async function fetchVercelDashboard(
         status,
         tooltip: `${deployStateLabel(
           deployment.readyState ?? deployment.state,
-        )} · ${new Date(deploymentTime(deployment)).toLocaleString()}`,
+        )}, ${new Date(deploymentTime(deployment)).toLocaleString()}`,
       };
     });
 

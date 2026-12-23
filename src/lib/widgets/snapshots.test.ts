@@ -78,8 +78,6 @@ describe("readSyncMeta", () => {
           stale: true,
           disabled: false,
           lastError: null,
-          connectionId: "c1",
-          connectionLabel: "Prod",
         },
       }),
     ).toEqual({
@@ -87,8 +85,6 @@ describe("readSyncMeta", () => {
       stale: true,
       disabled: false,
       lastError: null,
-      connectionId: "c1",
-      connectionLabel: "Prod",
     });
   });
 

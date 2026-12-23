@@ -85,7 +85,7 @@ describe("ShareDialog", () => {
 
   it("explains the plan rather than the role when links are not on the plan", async () => {
     renderAs("member", false);
-    expect(await screen.findByText(/not part of the Team plan/)).toBeInTheDocument();
+    expect(await screen.findByText(/need the Team plan/)).toBeInTheDocument();
     expect(screen.queryByText(/Only admins can create or revoke links/)).toBeNull();
   });
 });

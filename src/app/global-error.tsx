@@ -1,68 +1,21 @@
 "use client";
 
-/**
- * The last resort: an error in the root layout itself, where none of the app's
- * own chrome or providers are available. It ships its own <html> and inline
- * styles because nothing else is guaranteed to have loaded.
- */
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+/** The root layout itself failed, so nothing of the app can be relied on: own html, own styles. */
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily:
-            "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
-          background: "#faf7f2",
-          color: "#1c1917",
-        }}
-      >
-        <main style={{ maxWidth: "28rem", padding: "1.5rem", textAlign: "center" }}>
-          <h1 style={{ fontSize: "1.125rem", fontWeight: 500, margin: 0 }}>
-            Bussola could not start
-          </h1>
-          <p style={{ fontSize: "0.875rem", opacity: 0.7, marginTop: "0.5rem" }}>
-            Something failed before the app finished loading. Reloading usually
-            clears it.
-          </p>
-          <button
-            type="button"
-            onClick={reset}
-            style={{
-              marginTop: "1.25rem",
-              padding: "0.5rem 0.875rem",
-              borderRadius: "0.5rem",
-              border: "1px solid rgba(0,0,0,0.15)",
-              background: "#1c1917",
-              color: "#faf7f2",
-              fontSize: "0.875rem",
-              cursor: "pointer",
-            }}
-          >
-            Reload
-          </button>
-          {error.digest ? (
-            <p
-              style={{
-                fontFamily: "ui-monospace, monospace",
-                fontSize: "0.75rem",
-                opacity: 0.5,
-                marginTop: "1rem",
-              }}
-            >
-              {error.digest}
-            </p>
-          ) : null}
+      <body>
+        <style>{`
+          body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; color-scheme: light dark;
+            background: light-dark(#f8f3ec, #020302); color: light-dark(#070907, #fafafa); }
+          main { max-width: 24rem; padding: 1.5rem; text-align: center; }
+          h1 { font-size: 1.5rem; font-weight: 500; margin: 0 0 1rem; }
+          button { font: inherit; padding: .5rem 1.25rem; border: 0; border-radius: 99px; background: #db9a58; color: #070907; cursor: pointer; }
+        `}</style>
+        <main>
+          <h1>Bussola could not start</h1>
+          <button type="button" onClick={reset}>Reload</button>
+          {error.digest ? <p><code>{error.digest}</code></p> : null}
         </main>
       </body>
     </html>

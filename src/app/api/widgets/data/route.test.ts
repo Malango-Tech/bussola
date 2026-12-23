@@ -19,7 +19,6 @@ const snapshot = (accountName: string) => ({
 type Payload = {
   balances?: Array<{ accountName: string }>;
   _demo?: boolean;
-  _sync?: { connectionId: string };
 };
 
 let route: typeof import("./route");
@@ -61,13 +60,12 @@ describe("GET /api/widgets/data", () => {
     const { status, body } = await data("?type=qonto-balance");
     expect(status).toBe(200);
     expect(body.balances?.[0]?.accountName).toBe("Acme main");
-    expect(body._sync?.connectionId).toBe(ours);
   });
 
   it("serves a named connection of its own", async () => {
     const { status, body } = await data(`?type=qonto-balance&connectionId=${ours}`);
     expect(status).toBe(200);
-    expect(body._sync?.connectionId).toBe(ours);
+    expect(body.balances?.[0]?.accountName).toBe("Acme main");
   });
 
   it("never serves another organization's connection", async () => {

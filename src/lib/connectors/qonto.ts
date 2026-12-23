@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { day } from "@/lib/format/date";
 import type {
   BalanceHistory,
   BalanceInfo,
@@ -336,7 +336,7 @@ function buildBalanceHistory(
     incomplete,
     points: keys.map((date, index) => ({
       date,
-      label: format(new Date(`${date}T12:00:00.000Z`), "MMM d"),
+      label: day(`${date}T12:00:00.000Z`),
       balance: Math.round(endBalances[index] * 100) / 100,
     })),
   };

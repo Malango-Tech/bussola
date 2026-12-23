@@ -1,50 +1,45 @@
+import { GettingStarted } from "./getting-started";
 import { EmptyState, PageHeader } from "@/components/layout/page";
 import { requirePageTenant } from "@/lib/auth/tenant";
-import type { WidgetType } from "@/lib/widgets/registry";
-import { CreateDashboard } from "./create-dashboard";
-import { DashboardGallery, type DashboardSummary } from "./dashboard-gallery";
+import { compact } from "@/lib/widgets/layout";
+import { getWidgetDefinition } from "@/lib/widgets/registry";
+import { DashboardCard, type DashboardSummary } from "./dashboard-card";
+import { CreateDashboard } from "./name-dialog";
 
 export default async function DashboardsPage() {
   const repos = await requirePageTenant();
-
-  const [dashboards, widgetTypeRows] = await Promise.all([
+  const [dashboards, widgets, connectionCount] = await Promise.all([
     repos.dashboards.list(),
     repos.widgets.listTypesByDashboard(),
+    repos.connections.count(),
   ]);
 
-  const widgetTypesByDashboard = new Map<string, WidgetType[]>();
-  for (const row of widgetTypeRows) {
-    const types = widgetTypesByDashboard.get(row.dashboardId) ?? [];
-    types.push(row.widgetType as WidgetType);
-    widgetTypesByDashboard.set(row.dashboardId, types);
-  }
-
-  const summaries: DashboardSummary[] = dashboards.map((dashboard) => ({
-    id: dashboard.id,
-    name: dashboard.name,
-    updatedAt: dashboard.updatedAt.toISOString(),
-    starred: dashboard.starred,
-    // Capped so the thumbnail stays a preview, not a full re-render of the
-    // canvas — the top-left corner of the layout is what a user recognizes.
-    widgetTypes: (widgetTypesByDashboard.get(dashboard.id) ?? []).slice(0, 4),
-  }));
+  const tiles = Map.groupBy(widgets, (widget) => widget.dashboardId);
+  const summaries: DashboardSummary[] = dashboards
+    .map(({ id, name, updatedAt, starred }) => ({
+      id,
+      name,
+      updatedAt,
+      starred,
+      tiles: compact(tiles.get(id) ?? []).slice(0, 12).map(({ widgetType, x, y, w, h }) => ({
+        provider: getWidgetDefinition(widgetType)?.provider ?? "multi", x, y, w, h,
+      })),
+    }))
+    .sort((a, b) => Number(b.starred) - Number(a.starred));
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Dashboards"
-        description="Compose canvases from your connected sources."
-        actions={<CreateDashboard />}
-      />
-
-      {summaries.length === 0 ? (
+    <div className="space-y-6">
+      <PageHeader title="Dashboards" actions={summaries.length ? <CreateDashboard /> : null} />
+      <GettingStarted done={[connectionCount > 0, dashboards.length > 0, widgets.length > 0]} />
+      {summaries.length ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {summaries.map((dashboard) => <DashboardCard key={dashboard.id} dashboard={dashboard} />)}
+        </ul>
+      ) : (
         <EmptyState
           title="No dashboards yet"
-          description="Create your first canvas, then drop deploy, error, revenue, and cash blocks onto it."
-          action={<CreateDashboard label="Create dashboard" />}
+          action={<CreateDashboard />}
         />
-      ) : (
-        <DashboardGallery dashboards={summaries} />
       )}
     </div>
   );

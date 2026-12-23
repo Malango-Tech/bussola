@@ -1,321 +1,135 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import {
-  LIMIT_CHOICES,
-  RANGE_CHOICES,
-  isMultiSource,
-  optionsFor,
-  scopeValuesFor,
-  type WidgetConfig,
-} from "@/lib/widgets/config";
-import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
-import { useWidgetData } from "@/lib/widgets/widget-data-store";
+import { useState } from "react";
 import type { ConnectionOption } from "@/components/dashboard/dashboard-canvas";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select, Switch } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
+import { LIMIT_CHOICES, RANGE_CHOICES, isMultiSource, optionsFor, scopeValuesFor, type WidgetConfig } from "@/lib/widgets/config";
+import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
+import type { CanvasWidgetDto } from "@/lib/widgets/serialize";
+import { useWidgetData } from "@/lib/widgets/widget-data-store";
 
-export type WidgetSettingsTarget = {
-  id: string;
-  widgetType: WidgetType;
-  title: string | null;
-  connectionId: string | null;
-  config: WidgetConfig;
-};
-
-type Props = {
-  widget: WidgetSettingsTarget;
-  connections: ConnectionOption[];
-  onClose: () => void;
-  onSave: (patch: {
-    title: string | null;
-    connectionId: string | null;
-    config: WidgetConfig;
-  }) => Promise<boolean>;
-};
-
-/** Sentinel for "no scope filter", since a select cannot carry undefined. */
-const ANY = "__any__";
+export type WidgetPatch = Pick<CanvasWidgetDto, "title" | "connectionId" | "config">;
 
 /**
- * Everything about one widget that is not its position.
- *
- * Which controls appear is decided by the widget's own payload shape, so this
- * dialog never offers a filter the data cannot honour — a single-number card
- * gets a title and a source and nothing else, which is the whole truth about
- * what can be changed on it.
+ * Everything about one widget that is not its position. The widget's payload
+ * decides which controls appear, so none is offered that the data cannot honour.
  */
-export function WidgetSettingsDialog({
-  widget,
-  connections,
-  onClose,
-  onSave,
-}: Props) {
-  const def = getWidgetDefinition(widget.widgetType);
-  const options = optionsFor(widget.widgetType);
+export function WidgetSettingsDialog({ widget, connections, onClose, onSave }: {
+  widget: CanvasWidgetDto;
+  connections: ConnectionOption[];
+  onClose: () => void;
+  onSave: (patch: WidgetPatch) => Promise<boolean>;
+}) {
+  const type = widget.widgetType as WidgetType;
+  const def = getWidgetDefinition(type);
+  const options = optionsFor(type);
+  const multiSource = isMultiSource(type);
 
-  const [title, setTitle] = useState(widget.title ?? "");
+  const [title, setTitle] = useState(widget.title === def?.name ? "" : (widget.title ?? ""));
   const [connectionId, setConnectionId] = useState(widget.connectionId ?? "");
-  const [scope, setScope] = useState(widget.config.scope ?? ANY);
-  const [limit, setLimit] = useState(widget.config.limit ?? 0);
-  const [rangeDays, setRangeDays] = useState(widget.config.rangeDays ?? 0);
+  const [config, setConfig] = useState<WidgetConfig>(widget.config);
   const [saving, setSaving] = useState(false);
+  const change = (patch: WidgetConfig) => setConfig((prev) => ({ ...prev, ...patch }));
 
-  /*
-   * Cross-source widgets carry an explicit connection set. A widget created
-   * before that existed has none, which historically meant "all" — so an
-   * undefined set opens with everything ticked rather than nothing, and saving
-   * writes it out.
-   */
-  const multiSource = isMultiSource(widget.widgetType);
-  const [connectionIds, setConnectionIds] = useState<string[]>(
-    () =>
-      widget.config.connectionIds ??
-      (multiSource ? connections.map((c) => c.id) : []),
-  );
-
-  /*
-   * Scope choices come from the data the widget is already showing, read
-   * through whichever connection is selected *in the dialog* — so switching
-   * source repopulates the list instead of offering the old account's
-   * projects. This subscribes to the same shared poll loop the widget behind
-   * the dialog uses, so it costs no extra request in the common case.
-   */
-  const { data } = useWidgetData(
-    widget.widgetType,
-    connectionId || widget.connectionId,
-  );
-
-  const scopeValues = useMemo(
-    () => scopeValuesFor(widget.widgetType, data),
-    [widget.widgetType, data],
-  );
-
-  /*
-   * A stored scope that no longer exists upstream falls back to "everything".
-   *
-   * Derived rather than corrected in an effect: an effect would render the
-   * select once with a value none of its options carry — which browsers show
-   * as blank — and could write the fallback back to the server on a save that
-   * raced it. `scopeValues` being empty means the widget has not loaded yet,
-   * which is not evidence that the scope is stale.
-   */
-  const effectiveScope =
-    scope !== ANY && scopeValues.length > 0 && !scopeValues.includes(scope)
-      ? ANY
-      : scope;
-
-  /** Connections this widget could read: same provider, plus the default. */
-  const candidates = useMemo(() => {
-    if (!def || def.provider === "multi") return [];
-    return connections.filter((c) => c.provider === def.provider);
-  }, [connections, def]);
+  // Read through the connection picked here, so scopes follow the chosen account.
+  const { data } = useWidgetData(type, connectionId || null);
+  const scopes = scopeValuesFor(type, data);
+  // A stored scope that no longer exists upstream means "everything"; an empty
+  // list only means the data has not loaded, which says nothing about it.
+  const scope = config.scope && (scopes.length === 0 || scopes.includes(config.scope)) ? config.scope : undefined;
+  const candidates = connections.filter((c) => c.provider === def?.provider);
+  // A widget from before sources were explicit has no set, which meant "all".
+  const sources = config.connectionIds ?? connections.map((c) => c.id);
 
   async function save() {
     setSaving(true);
     const ok = await onSave({
       title: title.trim() || null,
       connectionId: connectionId || null,
-      config: {
-        scope: effectiveScope === ANY ? undefined : effectiveScope,
-        limit: limit > 0 ? limit : undefined,
-        rangeDays: rangeDays > 0 ? rangeDays : undefined,
-        connectionIds: multiSource ? connectionIds : undefined,
-      },
+      config: { ...config, scope, connectionIds: multiSource ? sources : undefined },
     });
     setSaving(false);
-    if (ok) {
-      toast.success("Widget updated");
-      onClose();
-    }
+    if (ok) onClose();
   }
 
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{def?.name ?? "Widget"} settings</DialogTitle>
-          <DialogDescription>
-            {def?.description ?? "Change what this block shows."}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      onClose={onClose}
+      title={`${def?.name ?? "Widget"} settings`}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+        </>
+      }
+    >
+      <Field id="widget-title" label="Title">
+        <Input id="widget-title" value={title} placeholder={def?.name} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
 
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="widget-title">Title</Label>
-            <Input
-              id="widget-title"
-              value={title}
-              placeholder={def?.name ?? ""}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Leave empty to use the default name.
-            </p>
+      {candidates.length ? (
+        <Field id="widget-connection" label="Source">
+          <Select
+            id="widget-connection"
+            value={connectionId}
+            onChange={(e) => {
+              setConnectionId(e.target.value);
+              // A scope belongs to an account the new one has never heard of.
+              change({ scope: undefined });
+            }}
+          >
+            <option value="">Default ({candidates[0]!.label})</option>
+            {candidates.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </Select>
+        </Field>
+      ) : null}
+
+      {multiSource ? (
+        <fieldset className="space-y-1.5">
+          <legend className="mb-1.5 text-sm font-medium">Sources</legend>
+          <div className="rows">
+            {connections.map((c) => (
+              <label key={c.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="truncate">{c.label}</span>
+                <Switch
+                  checked={sources.includes(c.id)}
+                  aria-label={`Include ${c.label}`}
+                  onCheckedChange={(on) => change({ connectionIds: on ? [...sources, c.id] : sources.filter((id) => id !== c.id) })}
+                />
+              </label>
+            ))}
           </div>
+        </fieldset>
+      ) : null}
 
-          {candidates.length > 0 ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="widget-connection">Source</Label>
-              <Select
-                id="widget-connection"
-                value={connectionId}
-                onChange={(event) => {
-                  setConnectionId(event.target.value);
-                  // Scopes belong to an account; carrying one across would
-                  // filter the new source by a name it has never heard of.
-                  setScope(ANY);
-                }}
-              >
-                <option value="">
-                  Default ({candidates[0]?.label ?? "first connection"})
-                </option>
-                {candidates.map((connection) => (
-                  <option key={connection.id} value={connection.id}>
-                    {connection.label}
-                  </option>
-                ))}
-              </Select>
-              {candidates.length > 1 ? (
-                <p className="text-xs text-muted-foreground">
-                  {candidates.length} connections for this source.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+      {options.includes("scope") ? (
+        <Field id="widget-scope" label="Show only">
+          <Select id="widget-scope" value={scope ?? ""} disabled={!scopes.length} onChange={(e) => change({ scope: e.target.value || undefined })}>
+            <option value="">Everything</option>
+            {scopes.map((value) => <option key={value} value={value}>{value}</option>)}
+          </Select>
+        </Field>
+      ) : null}
 
-          {multiSource ? (
-            <div
-              className="space-y-1.5"
-              role="group"
-              aria-labelledby="widget-sources-label"
-            >
-              <Label id="widget-sources-label">Sources</Label>
-              {connections.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Nothing connected yet.
-                </p>
-              ) : (
-                <div className="space-y-1.5 rounded-lg border border-border p-2.5">
-                  {connections.map((connection) => {
-                    const on = connectionIds.includes(connection.id);
-                    return (
-                      <label
-                        key={connection.id}
-                        className="flex items-center justify-between gap-3 text-sm"
-                      >
-                        <span className="min-w-0 truncate">
-                          {connection.label}
-                        </span>
-                        <Switch
-                          checked={on}
-                          aria-label={`Include ${connection.label}`}
-                          onCheckedChange={(checked) =>
-                            setConnectionIds((prev) =>
-                              checked
-                                ? [...new Set([...prev, connection.id])]
-                                : prev.filter((id) => id !== connection.id),
-                            )
-                          }
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {connectionIds.length === 0
-                  ? "No sources selected — this block will be empty."
-                  : "A shared link shows only what is selected here."}
-              </p>
-            </div>
-          ) : null}
+      {options.includes("limit") ? (
+        <Field id="widget-limit" label="Rows">
+          <Select id="widget-limit" value={config.limit ?? 0} onChange={(e) => change({ limit: Number(e.target.value) || undefined })}>
+            <option value={0}>All</option>
+            {LIMIT_CHOICES.map((n) => <option key={n} value={n}>{n} rows</option>)}
+          </Select>
+        </Field>
+      ) : null}
 
-          {options.includes("scope") ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="widget-scope">Show only</Label>
-              <Select
-                id="widget-scope"
-                value={effectiveScope}
-                onChange={(event) => setScope(event.target.value)}
-                disabled={scopeValues.length === 0}
-              >
-                <option value={ANY}>Everything</option>
-                {scopeValues.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                {scopeValues.length === 0
-                  ? "Nothing to filter by yet — this fills in once the source has synced."
-                  : "Narrow this block to one project, service or account."}
-              </p>
-            </div>
-          ) : null}
-
-          {options.includes("limit") ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="widget-limit">Rows</Label>
-              <Select
-                id="widget-limit"
-                value={String(limit)}
-                onChange={(event) => setLimit(Number(event.target.value))}
-              >
-                <option value="0">As many as fit</option>
-                {LIMIT_CHOICES.map((choice) => (
-                  <option key={choice} value={String(choice)}>
-                    {choice} rows
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-
-          {options.includes("range") ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="widget-range">Time range</Label>
-              <Select
-                id="widget-range"
-                value={String(rangeDays)}
-                onChange={(event) => setRangeDays(Number(event.target.value))}
-              >
-                <option value="0">Everything the source reports</option>
-                {RANGE_CHOICES.map((choice) => (
-                  <option key={choice} value={String(choice)}>
-                    Last {choice} days
-                  </option>
-                ))}
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Trims the chart to a window of what the source already sent.
-              </p>
-            </div>
-          ) : null}
-        </div>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={save} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {options.includes("range") ? (
+        <Field id="widget-range" label="Time range">
+          <Select id="widget-range" value={config.rangeDays ?? 0} onChange={(e) => change({ rangeDays: Number(e.target.value) || undefined })}>
+            <option value={0}>Everything</option>
+            {RANGE_CHOICES.map((n) => <option key={n} value={n}>Last {n} days</option>)}
+          </Select>
+        </Field>
+      ) : null}
+    </Modal>
   );
 }

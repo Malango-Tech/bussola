@@ -15,8 +15,6 @@ const METRICS: MetricOption[] = [
     key: "vercel.failedProjects",
     provider: "vercel",
     label: "Failed projects",
-    description: "Projects whose latest deploy failed",
-    unit: "count",
     defaultComparator: "above",
     defaultThreshold: 0,
   },
@@ -26,14 +24,12 @@ const CHANNEL: ChannelRow = {
   id: "chn_1",
   kind: "slack",
   label: "Ops",
-  enabled: true,
   lastError: null,
   lastDeliveredAt: null,
 };
 
 const RULE: RuleRow = {
   id: "rul_1",
-  connectionId: "con_1",
   connectionLabel: "Prod",
   provider: "vercel",
   metric: "vercel.failedProjects",
@@ -41,10 +37,8 @@ const RULE: RuleRow = {
   threshold: "0",
   channelIds: ["chn_1"],
   enabled: true,
-  cooldownMinutes: 60,
   lastState: null,
   lastValue: null,
-  lastEvaluatedAt: null,
   mutedUntil: null,
 };
 
@@ -112,18 +106,15 @@ describe("AlertsManager, as an admin", () => {
     );
     renderAlerts("admin");
 
-    const toggle = screen.getByRole("button", { name: "Add channel" });
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    const form = within(screen.getByRole("group", { name: "New channel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add channel" }));
+    const form = within(screen.getByRole("dialog", { name: "New channel" }));
     await userEvent.selectOptions(form.getByLabelText("Type"), "email");
     await userEvent.type(form.getByLabelText("Name"), "Pager");
     await userEvent.type(form.getByLabelText("Address"), "pager@acme.test");
     await userEvent.click(form.getByRole("button", { name: "Add channel" }));
 
     expect(sentBody(fetch, 0)).toEqual({ kind: "email", label: "Pager", target: "pager@acme.test" });
-    await waitFor(() => expect(screen.queryByRole("group", { name: "New channel" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New channel" })).not.toBeInTheDocument());
     expect(within(channels()).getByText("Pager")).toBeInTheDocument();
   });
 

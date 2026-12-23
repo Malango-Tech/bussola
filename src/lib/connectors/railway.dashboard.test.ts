@@ -187,7 +187,7 @@ describe("fetchRailwayDashboard — account token", () => {
         healthy: 0,
         failed: 2,
         status: "error",
-        detail: "2 services · 2 failing",
+        detail: "2 services, 2 failing",
         updatedAt: "2026-09-20T09:00:00.000Z",
       },
       {
@@ -212,7 +212,7 @@ describe("fetchRailwayDashboard — account token", () => {
     expect(dash.resources).toMatchObject({
       memoryGb: 0.5,
       sampledServices: 2,
-      label: "Avg · last hour · 2 series",
+      label: "Avg, last hour, 2 series",
     });
 
     // Summed across both projects.

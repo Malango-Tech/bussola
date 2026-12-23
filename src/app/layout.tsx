@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { AppProviders } from "@/components/providers/app-providers";
 import "./globals.css";
@@ -12,15 +11,9 @@ const elmsSans = localFont({
   adjustFontFallback: "Arial",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Bussola",
-  description:
-    "Plug-and-play dashboard for connecting infrastructure, billing, and ops data.",
+  title: { default: "Bussola", template: "%s | Bussola" },
+  description: "One dashboard for deploys, errors, revenue and cash.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },
@@ -32,12 +25,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${elmsSans.variable} ${geistMono.variable} h-full`}
-    >
-      <body className="min-h-full flex flex-col font-sans">
+    <html lang="en" suppressHydrationWarning className={elmsSans.variable}>
+      <body className="flex min-h-dvh flex-col">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

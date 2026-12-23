@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { initialRuleForm, RuleForm, ruleFormReducer } from "./rule-form";
+import { RuleForm } from "./rule-form";
 import type { AlertableConnection, ChannelRow, MetricOption, NewRule } from "./types";
 
 const metric = (
@@ -14,8 +14,6 @@ const metric = (
   key,
   provider,
   label: key,
-  description: `About ${key}`,
-  unit: "count",
   defaultComparator,
   defaultThreshold,
 });
@@ -32,8 +30,8 @@ const CONNECTIONS: AlertableConnection[] = [
 ];
 
 const CHANNELS: ChannelRow[] = [
-  { id: "chn_mail", kind: "email", label: "On-call", enabled: true, lastError: null, lastDeliveredAt: null },
-  { id: "chn_slack", kind: "slack", label: "Ops", enabled: true, lastError: null, lastDeliveredAt: null },
+  { id: "chn_mail", kind: "email", label: "On-call", lastError: null, lastDeliveredAt: null },
+  { id: "chn_slack", kind: "slack", label: "Ops", lastError: null, lastDeliveredAt: null },
 ];
 
 function renderForm(
@@ -57,7 +55,6 @@ describe("RuleForm", () => {
     renderForm();
     expect(screen.getByLabelText("Source")).toHaveValue("con_railway");
     expect(screen.getByLabelText("Watch")).toHaveValue("railway.crashedServices");
-    expect(screen.getByLabelText("Watch")).toHaveAccessibleDescription("About railway.crashedServices");
     expect(screen.getByLabelText("When it")).toHaveValue("above");
     expect(screen.getByLabelText("Threshold")).toHaveValue(0);
     expect(screen.getByLabelText("Don’t repeat within")).toHaveValue("60");
@@ -88,7 +85,7 @@ describe("RuleForm", () => {
   it("toggles channels as pressed buttons in a named group", async () => {
     renderForm();
     const group = screen.getByRole("group", { name: "Notify" });
-    const ops = screen.getByRole("button", { name: "Slack · Ops" });
+    const ops = screen.getByRole("button", { name: "Ops (Slack)" });
     expect(group).toContainElement(ops);
     expect(ops).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(ops);
@@ -104,7 +101,7 @@ describe("RuleForm", () => {
     await userEvent.clear(screen.getByLabelText("Threshold"));
     await userEvent.type(screen.getByLabelText("Threshold"), "-2.5");
     await userEvent.selectOptions(screen.getByLabelText("Don’t repeat within"), "180");
-    await userEvent.click(screen.getByRole("button", { name: "Email · On-call" }));
+    await userEvent.click(screen.getByRole("button", { name: "On-call (Email)" }));
     await userEvent.click(screen.getByRole("button", { name: "Create rule" }));
 
     expect(onCreate).toHaveBeenCalledWith({
@@ -129,32 +126,17 @@ describe("RuleForm", () => {
     expect(await screen.findByRole("button", { name: "Create rule" })).toBeEnabled();
   });
 
+  it("does not send a threshold that is not a number", async () => {
+    const { onCreate } = renderForm();
+    await userEvent.clear(screen.getByLabelText("Threshold"));
+    expect(screen.getByRole("button", { name: "Create rule" })).toBeDisabled();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it("cancels", async () => {
     const { onCancel, onCreate } = renderForm();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalled();
     expect(onCreate).not.toHaveBeenCalled();
-  });
-});
-
-describe("ruleFormReducer", () => {
-  const start = initialRuleForm(CONNECTIONS, METRICS);
-
-  it("keeps the current metric when a source brings none", () => {
-    const next = ruleFormReducer(start, { type: "connection", id: "con_other" });
-    expect(next).toMatchObject({ connectionId: "con_other", metricKey: "railway.crashedServices" });
-  });
-
-  it("leaves the threshold as typed, so a half-entered number survives", () => {
-    expect(ruleFormReducer(start, { type: "threshold", value: "-" }).threshold).toBe("-");
-  });
-
-  it("starts empty when there is nothing to watch", () => {
-    expect(initialRuleForm([], METRICS)).toMatchObject({
-      connectionId: "",
-      metricKey: "",
-      comparator: "above",
-      threshold: "0",
-    });
   });
 });

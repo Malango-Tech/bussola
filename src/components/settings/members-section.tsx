@@ -1,42 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { format } from "date-fns";
+import { useState } from "react";
+import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { CopyIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
+import { api } from "@/components/api-client";
+import { useApi } from "@/components/use-api";
+import { Loading } from "@/components/brand/mark";
+import { PermissionHint, Section } from "@/components/layout/page";
+import { Badge, Button, IconButton } from "@/components/ui/button";
+import { CopyField, Field, Input, Select, copyText } from "@/components/ui/form";
 import { authClient } from "@/lib/auth/client";
 import { can, hasRole, toMemberRole } from "@/lib/auth/roles";
-import { readJson } from "@/components/api-client";
-import { SectionHeading } from "@/components/layout/page";
-import { PermissionHint } from "@/components/layout/permission-hint";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { fullDate } from "@/lib/format/date";
 
-type Member = {
-  id: string;
-  userId: string;
-  name: string;
-  email: string;
-  role: string;
-  joinedAt: string;
-  isYou: boolean;
-};
-
-type Invitation = {
-  id: string;
-  email: string;
-  role: string | null;
-  expiresAt: string;
-  createdAt: string;
-};
-
-type Payload = {
+type Member = { id: string; name: string; email: string; role: string; joinedAt: string; isYou: boolean };
+type Roster = {
   members: Member[];
-  invitations: Invitation[];
+  invitations: Array<{ id: string; email: string; expiresAt: string }>;
   seats: { used: number; included: number | null };
   planName: string;
   yourRole: string | null;
@@ -44,308 +24,111 @@ type Payload = {
   emailSetupHint: string;
 };
 
-const ROLES = [
-  { value: "member", label: "Member" },
-  { value: "admin", label: "Admin" },
-] as const;
+const inviteLink = (id: string) => `${window.location.origin}/invite/${id}`;
 
 /**
- * Who is in this organization, and how someone else gets in.
- *
- * Inviting goes through Better Auth, which owns the invitation lifecycle; this
- * only shows the roster and the seat count against the plan. The invite link
- * is surfaced after sending rather than only emailed, because a self-hosted
- * install with no mail provider would otherwise create invitations nobody is
- * ever told about.
+ * Who is in this organization, and how someone else gets in. Better Auth owns
+ * the invitation; its link is always shown, because an install without a mail
+ * provider would otherwise invite people who never hear of it.
  */
 export function MembersSection() {
-  const [data, setData] = useState<Payload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, reload] = useApi<Roster>("/api/members", null);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<string>("member");
+  const [role, setRole] = useState<"member" | "admin">("member");
   const [inviting, setInviting] = useState(false);
-  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/members");
-      if (!res.ok) return;
-      setData((await res.json()) as Payload);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [freshLink, setFreshLink] = useState<string | null>(null);
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
     setInviting(true);
-
-    const { data: invitation, error } = await authClient.organization.inviteMember(
-      { email: email.trim(), role: role as "member" | "admin" },
-    );
+    const { data: made, error } = await authClient.organization.inviteMember({ email: email.trim(), role });
     setInviting(false);
-
-    if (error) {
-      // Includes the seat guard's 402: "Your Solo plan includes 1 seat."
-      toast.error(error.message || "Could not send the invitation");
-      return;
-    }
-
+    // Includes the seat guard's "Your Solo plan includes 1 seat."
+    if (error) return void toast.error(error.message || "Could not send the invitation");
     setEmail("");
-    if (invitation?.id) {
-      setLastInviteLink(`${window.location.origin}/invite/${invitation.id}`);
-    }
-    toast.success(
-      data?.emailConfigured
-        ? "Invitation sent"
-        : "Invitation created — copy the link below",
-    );
-    await load();
+    setFreshLink(made?.id ? inviteLink(made.id) : null);
+    toast.success(data?.emailConfigured ? "Invitation sent" : "Invitation created");
+    await reload();
   }
 
   async function revoke(invitationId: string) {
-    const { error } = await authClient.organization.cancelInvitation({
-      invitationId,
-    });
-    if (error) {
-      toast.error(error.message || "Could not revoke the invitation");
-      return;
-    }
+    const { error } = await authClient.organization.cancelInvitation({ invitationId });
+    if (error) return void toast.error(error.message || "Could not revoke the invitation");
     toast.success("Invitation revoked");
-    await load();
+    await reload();
   }
 
   async function remove(memberId: string) {
-    const res = await fetch(`/api/members?memberId=${memberId}`, {
-      method: "DELETE",
-    });
-    const json = await readJson(res);
-    if (!res.ok) {
-      toast.error(json.error || "Could not remove this member");
-      return;
-    }
+    if (!(await api(`/api/members?memberId=${memberId}`, { method: "DELETE", fail: "Could not remove this member" }))) return;
     toast.success("Member removed");
-    await load();
+    await reload();
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-3" role="status" aria-label="Loading members">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-24 w-full" />
-      </div>
-    );
-  }
+  if (data === undefined) return <Loading label="Loading members" />;
+  if (!data?.members || !data.seats) return <p role="alert">Could not load members.</p>;
 
-  if (!data) {
-    return (
-      <p role="alert" className="text-sm text-muted-foreground">
-        Could not load members. Try reopening settings.
-      </p>
-    );
-  }
-
-  const seatsLeft =
-    data.seats.included === null
-      ? null
-      : Math.max(0, data.seats.included - data.seats.used);
-  // The same table the server enforces with, so a role added to ROLE_FOR
-  // later cannot leave this screen offering what the API will refuse.
+  const { used, included } = data.seats;
+  const full = included !== null && used >= included;
+  // The table the server enforces with, so the two cannot disagree.
   const yourRole = toMemberRole(data.yourRole);
   const canManage = can(yourRole, "manageMembers");
-  /** Admins manage the team; only an owner may remove another owner. */
-  const canRemove = (member: Member) =>
-    canManage &&
-    !member.isYou &&
-    (toMemberRole(member.role) !== "owner" || hasRole(yourRole, "owner"));
-  const seatsFull = seatsLeft !== null && seatsLeft <= 0;
+  /** Only an owner may remove another owner. */
+  const canRemove = (m: Member) => canManage && !m.isYou && (toMemberRole(m.role) !== "owner" || hasRole(yourRole, "owner"));
 
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <SectionHeading
-          title="Members"
-          description={
-            data.seats.included === null
-              ? `${data.seats.used} in this organization · unlimited seats`
-              : `${data.seats.used} of ${data.seats.included} seats used on ${data.planName}`
-          }
-        />
-        <ul className="divide-y divide-border rounded-lg border border-border">
+    <div className="space-y-10">
+      <Section title="Members" description={included === null ? undefined : `${used} of ${included} seats`}>
+        <ul className="rows text-sm">
           {data.members.map((member) => (
-            <li
-              key={member.id}
-              className="flex items-center gap-3 px-3 py-2.5 text-sm"
-            >
+            <li key={member.id} className="flex min-h-14 items-center gap-3 py-2.5 pr-2 pl-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {member.name || member.email}
-                  {member.isYou ? (
-                    <span className="ml-1.5 text-xs text-muted-foreground">
-                      you
-                    </span>
-                  ) : null}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {member.email} · joined{" "}
-                  {format(new Date(member.joinedAt), "d MMM yyyy")}
-                </p>
+                <p className="truncate font-medium"><span>{member.name || member.email}</span>{member.isYou ? " (you)" : ""}</p>
+                <p className="truncate text-xs text-muted-foreground">{member.name ? member.email : `Joined ${fullDate(member.joinedAt)}`}</p>
               </div>
-              <Badge variant="outline">{member.role}</Badge>
-              {canRemove(member) ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${member.email}`}
-                  onClick={() => remove(member.id)}
-                >
-                  <TrashIcon className="size-4" aria-hidden />
-                </Button>
-              ) : null}
+              <Badge className="capitalize">{member.role}</Badge>
+              {canRemove(member) ? <IconButton label={`Remove ${member.email}`} onClick={() => void remove(member.id)}><TrashIcon aria-hidden /></IconButton> : null}
             </li>
           ))}
         </ul>
-        {!canManage ? (
-          <PermissionHint permission="manageMembers">
-            invite or remove people
-          </PermissionHint>
-        ) : null}
-      </section>
+        {canManage ? null : <PermissionHint permission="manageMembers">invite or remove people</PermissionHint>}
+      </Section>
 
-      {data.invitations.length > 0 ? (
-        <section className="space-y-3 border-t border-border pt-6">
-          <SectionHeading
-            title="Pending invitations"
-            description="These hold a seat until they are accepted or revoked."
-          />
-          <ul className="divide-y divide-border rounded-lg border border-border">
+      {canManage ? (
+        <Section title="Invite someone" description={full ? "Every seat is in use." : undefined}>
+          <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
+            <Field id="invite-email" label="Email" className="min-w-52 flex-1">
+              <Input id="invite-email" type="email" required value={email} placeholder="teammate@yourcompany.com" onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field id="invite-role" label="Role" className="w-36">
+              <Select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as "member" | "admin")}>
+                <option value="member">Member</option>
+                <option value="admin">Admin</option>
+              </Select>
+            </Field>
+            <Button type="submit" disabled={inviting || full}>{inviting ? "Sending…" : "Invite"}</Button>
+          </form>
+          {data.emailConfigured ? null : (
+            <p className="text-sm text-muted-foreground">{data.emailSetupHint}</p>
+          )}
+          {freshLink ? <CopyField label="Invitation link" value={freshLink} /> : null}
+        </Section>
+      ) : null}
+
+      {data.invitations?.length ? (
+        <Section title="Pending invitations">
+          <ul className="rows text-sm">
             {data.invitations.map((invitation) => (
-              <li
-                key={invitation.id}
-                className="flex items-center gap-3 px-3 py-2.5 text-sm"
-              >
+              <li key={invitation.id} className="flex items-center gap-1 py-2.5 pr-2 pl-4">
                 <div className="min-w-0 flex-1">
                   <p className="truncate">{invitation.email}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Expires {format(new Date(invitation.expiresAt), "d MMM yyyy")}
-                  </p>
+                  <p className="text-xs text-muted-foreground">Expires {fullDate(invitation.expiresAt)}</p>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Copy invitation link for ${invitation.email}`}
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(
-                        `${window.location.origin}/invite/${invitation.id}`,
-                      )
-                      .then(() => toast.success("Link copied"))
-                      .catch(() => toast.error("Could not copy"));
-                  }}
-                >
-                  <CopyIcon className="size-4" aria-hidden />
-                </Button>
-                {canManage ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Revoke invitation for ${invitation.email}`}
-                    onClick={() => revoke(invitation.id)}
-                  >
-                    <TrashIcon className="size-4" aria-hidden />
-                  </Button>
-                ) : null}
+                <IconButton label={`Copy invitation link for ${invitation.email}`} onClick={() => void copyText(inviteLink(invitation.id))}><CopyIcon aria-hidden /></IconButton>
+                {canManage ? <IconButton label={`Revoke invitation for ${invitation.email}`} onClick={() => void revoke(invitation.id)}><TrashIcon aria-hidden /></IconButton> : null}
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
-
-      {canManage ? (
-        <section className="space-y-3 border-t border-border pt-6">
-          <SectionHeading
-            title="Invite someone"
-            description={
-              seatsFull
-                ? `Every seat on ${data.planName} is in use. Add a seat to invite more people.`
-                : "They get a link, and join once they accept it."
-            }
-          />
-
-          {!data.emailConfigured ? (
-            <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span>
-                No mail provider is configured, so invitations are not emailed —
-                copy the link and send it yourself. {data.emailSetupHint}
-              </span>
-            </p>
-          ) : null}
-
-          <form onSubmit={invite} className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[200px] flex-1 space-y-1.5">
-              <Label htmlFor="invite-email">Email</Label>
-              <Input
-                id="invite-email"
-                type="email"
-                required
-                value={email}
-                placeholder="teammate@yourcompany.com"
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="w-32 space-y-1.5">
-              <Label htmlFor="invite-role">Role</Label>
-              <Select
-                id="invite-role"
-                value={role}
-                onChange={(event) => setRole(event.target.value)}
-              >
-                {ROLES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button type="submit" disabled={inviting || seatsFull}>
-              {inviting ? "Sending…" : "Invite"}
-            </Button>
-          </form>
-
-          {lastInviteLink ? (
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                aria-label="Invitation link"
-                value={lastInviteLink}
-                onFocus={(event) => event.currentTarget.select()}
-                className="font-mono text-xs"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Copy invitation link"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(lastInviteLink)
-                    .then(() => toast.success("Link copied"))
-                    .catch(() => toast.error("Could not copy"));
-                }}
-              >
-                <CopyIcon className="size-4" aria-hidden />
-              </Button>
-            </div>
-          ) : null}
-        </section>
+        </Section>
       ) : null}
     </div>
   );

@@ -1,18 +1,20 @@
-<p align="center">
-  <img src="public/git-header.png" alt="Bussola — finally a beautiful dashboard" width="100%" />
-</p>
+# Bussola
 
-Local-first, plug-and-play dashboard for connecting infrastructure and finance sources into customizable canvases.
+**finally a beautiful dashboard.** Deploys, errors, revenue and cash on one
+canvas you arrange yourself, hosted or on your own machine.
 
-Alerts when a number crosses a line, read-only links for people without an
-account, and an MCP server so an assistant can read it all.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.webp" />
+  <img src="docs/dashboard-light.webp" alt="A Bussola dashboard with revenue, cash, errors, services and email widgets" width="100%" />
+</picture>
 
-**Connectors:** Railway · Vercel · Netlify · Supabase · Sentry · Stripe · Lemon Squeezy · Resend · Qonto  
-**Stack:** Next.js · TypeScript · Tailwind v4 · shadcn/ui · Tremor Raw · Postgres
+- **52 widgets from nine sources:** Railway, Vercel, Netlify, Supabase, Sentry, Stripe, Lemon Squeezy, Resend, Qonto
+- **Alerts** when a number crosses a line, and when it is back
+- **Read-only links** for people without an account
+- **An MCP server**, so an assistant can read it all
+- **Keys encrypted** with AES-256-GCM, and connectors that can only read
 
-<p align="center">
-  <img src="public/git-main.png" alt="Bussola — opensource, secure, fast. Beautiful & truly yours." width="100%" />
-</p>
+Next.js, TypeScript, Tailwind and Postgres. Charts are plain SVG.
 
 ## Quick start
 
@@ -32,9 +34,9 @@ explicit deploy step rather than something several instances race to do.)
 Open [http://localhost:3000](http://localhost:3000), claim the instance with an
 account only you hold, then:
 
-1. **Connections** — paste API tokens for Railway / Netlify / Supabase / Qonto
+1. **Connections** — paste API tokens for the sources you use
 2. **Dashboards** — create a canvas
-3. **Edit** — drag, resize, and add Tremor trackers + KPI blocks
+3. **Edit** — drag, resize, and add widgets
 4. **Widget settings** — point a block at one account, narrow it to one
    project, trim a chart to a window
 5. **Alerts** — say when a number counts as a problem, and where to be told

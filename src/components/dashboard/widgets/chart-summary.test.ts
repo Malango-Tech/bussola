@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  dualSeriesSummary,
   seriesSummary,
   shareSummary,
   statusStripSummary,
@@ -27,17 +26,6 @@ describe("chart summaries", () => {
         { name: "Tax", display: "€5,210", sharePct: 21.6 },
       ]),
     ).toBe("Balance by account: Main €18,420 (78%), Tax €5,210 (21.6%).");
-  });
-
-  it("states both series of a dual chart at the latest point", () => {
-    expect(
-      dualSeriesSummary("Emails", "Deliverability", [
-        { label: "1 Sep", countDisplay: "9 sent", rateDisplay: "100% delivered" },
-        { label: "2 Sep", countDisplay: "4 sent", rateDisplay: "75% delivered" },
-      ]),
-    ).toBe(
-      "Emails and Deliverability: 2 points from 1 Sep to 2 Sep. Latest 2 Sep: 4 sent, 75% delivered.",
-    );
   });
 
   it("counts a status strip by state, in words rather than colors", () => {

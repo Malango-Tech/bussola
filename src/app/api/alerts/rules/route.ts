@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonError, jsonOk, withTenant } from "@/lib/api";
 import { getMetric, METRICS } from "@/lib/alerts/metrics";
+import { ruleView } from "@/lib/alerts/view";
 import { entitlementsFor } from "@/lib/billing/entitlements";
 
 export const runtime = "nodejs";
@@ -20,53 +21,11 @@ const METRIC_CATALOG = METRICS.map(
   }),
 );
 
-function toDto(row: {
-  id: string;
-  connectionId: string;
-  metric: string;
-  comparator: string;
-  threshold: string;
-  channelIdsJson: string;
-  enabled: boolean;
-  cooldownMinutes: number;
-  lastState: string | null;
-  lastValue: string | null;
-  lastEvaluatedAt: Date | null;
-  lastNotifiedAt: Date | null;
-  mutedUntil: Date | null;
-  createdAt: Date;
-  provider: string;
-  connectionLabel: string;
-}) {
-  let channelIds: string[] = [];
-  try {
-    const parsed = JSON.parse(row.channelIdsJson);
-    if (Array.isArray(parsed)) channelIds = parsed.filter((id) => typeof id === "string");
-  } catch {
-    channelIds = [];
-  }
-
-  return {
-    id: row.id,
-    connectionId: row.connectionId,
-    connectionLabel: row.connectionLabel,
-    provider: row.provider,
-    metric: row.metric,
-    metricLabel: getMetric(row.metric)?.label ?? row.metric,
-    unit: getMetric(row.metric)?.unit ?? "count",
-    comparator: row.comparator,
-    threshold: row.threshold,
-    channelIds,
-    enabled: row.enabled,
-    cooldownMinutes: row.cooldownMinutes,
-    lastState: row.lastState,
-    lastValue: row.lastValue,
-    lastEvaluatedAt: row.lastEvaluatedAt,
-    lastNotifiedAt: row.lastNotifiedAt,
-    mutedUntil: row.mutedUntil,
-    createdAt: row.createdAt,
-  };
-}
+const toDto = <T extends { channelIdsJson: string; metric: string }>(row: T) => ({
+  ...ruleView(row),
+  metricLabel: getMetric(row.metric)?.label ?? row.metric,
+  unit: getMetric(row.metric)?.unit ?? "count",
+});
 
 export async function GET() {
   return withTenant(async (repos) => {

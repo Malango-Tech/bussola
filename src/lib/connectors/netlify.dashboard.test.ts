@@ -60,7 +60,7 @@ describe("fetchNetlifyDashboard", () => {
         name: "acme-marketing",
         provider: "netlify",
         status: "ok",
-        detail: "3 deploys · 1 issues · ready",
+        detail: "3 deploys, 1 issues, ready",
         updatedAt: "2026-09-19T15:58:00.000Z",
       },
       {
@@ -68,7 +68,7 @@ describe("fetchNetlifyDashboard", () => {
         name: "acme-docs",
         provider: "netlify",
         status: "error",
-        detail: "2 deploys · 2 issues · building",
+        detail: "2 deploys, 2 issues, building",
         updatedAt: "2026-09-20T10:00:00.000Z",
       },
       {
@@ -86,9 +86,9 @@ describe("fetchNetlifyDashboard", () => {
 
     // Oldest → newest, read left to right.
     expect(dash.trackers[marketing.id].map((p) => [p.status, p.tooltip])).toEqual([
-      ["ok", "ready · main"],
-      ["error", "error · main"],
-      ["ok", "ready · main"],
+      ["ok", "ready, main"],
+      ["error", "error, main"],
+      ["ok", "ready, main"],
     ]);
     expect(dash.trackers[playground.id]).toEqual([]);
   });
@@ -137,7 +137,7 @@ describe("fetchNetlifyDashboard", () => {
       deltaPct: 20,
       active: 1,
       enqueued: 2,
-      label: "1 building · 2 queued",
+      label: "1 building, 2 queued",
     });
   });
 
@@ -146,7 +146,7 @@ describe("fetchNetlifyDashboard", () => {
     const dash = await fetchNetlifyDashboard("nfp_token");
 
     const row = dash.items.find((i) => i.id === docs.id);
-    expect(row).toMatchObject({ status: "error", detail: "Latest · error" });
+    expect(row).toMatchObject({ status: "error", detail: "Latest, error" });
     expect(dash.trackers[docs.id]).toEqual([
       { key: "published", color: "bg-destructive", tooltip: "acme-docs: error", status: "error" },
     ]);

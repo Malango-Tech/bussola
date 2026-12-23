@@ -7,7 +7,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { WidgetType } from "@/lib/widgets/registry";
+import { WIDGET_REGISTRY, widgetProvider, type WidgetType } from "@/lib/widgets/registry";
+import { isReadThroughType } from "@/lib/widgets/snapshots";
 
 /**
  * Where widget data comes from.
@@ -40,6 +41,9 @@ export function useWidgetDataEndpoint(): string {
   return useContext(EndpointContext);
 }
 
+/** True on a share page, where links into the app lead nowhere. */
+export const useIsShared = () => useWidgetDataEndpoint() !== DEFAULT_ENDPOINT;
+
 /**
  * One poll loop per source, shared across every widget reading it.
  *
@@ -55,42 +59,14 @@ export function useWidgetDataEndpoint(): string {
  */
 const POLL_MS = 60_000;
 
-type Provider =
-  | "railway"
-  | "netlify"
-  | "supabase"
-  | "qonto"
-  | "stripe"
-  | "lemonsqueezy"
-  | "sentry"
-  | "resend"
-  | "vercel"
-  | "status-board";
+/** Any type of a source is answered with that source's whole dashboard. */
+export function sourceOf(type: WidgetType): string {
+  return widgetProvider(type) ?? type;
+}
 
-const CANONICAL: Record<Provider, WidgetType> = {
-  railway: "railway-tracker",
-  netlify: "netlify-tracker",
-  supabase: "supabase-health",
-  qonto: "qonto-balance",
-  stripe: "stripe-mrr",
-  lemonsqueezy: "lemonsqueezy-mrr",
-  sentry: "sentry-issues",
-  resend: "resend-domains",
-  vercel: "vercel-tracker",
-  "status-board": "status-board",
-};
-
-export function providerFor(type: WidgetType): Provider {
-  if (type === "status-board") return "status-board";
-  if (type.startsWith("railway-")) return "railway";
-  if (type.startsWith("netlify-")) return "netlify";
-  if (type.startsWith("supabase-")) return "supabase";
-  if (type.startsWith("stripe-")) return "stripe";
-  if (type.startsWith("lemonsqueezy-")) return "lemonsqueezy";
-  if (type.startsWith("sentry-")) return "sentry";
-  if (type.startsWith("resend-")) return "resend";
-  if (type.startsWith("vercel-")) return "vercel";
-  return "qonto";
+const CANONICAL = new Map<string, WidgetType>();
+for (const { type } of WIDGET_REGISTRY) {
+  if (!isReadThroughType(type) && !CANONICAL.has(sourceOf(type))) CANONICAL.set(sourceOf(type), type);
 }
 
 /**
@@ -105,7 +81,7 @@ function keyFor(
   type: WidgetType,
   connectionId?: string | null,
 ): Key {
-  return `${endpoint}|${providerFor(type)}:${connectionId || "default"}`;
+  return `${endpoint}|${sourceOf(type)}:${connectionId || "default"}`;
 }
 
 export type WidgetSnapshot = {
@@ -142,7 +118,7 @@ function urlFor(
   type: WidgetType,
   connectionId?: string | null,
 ): string {
-  const params = new URLSearchParams({ type: CANONICAL[providerFor(type)] });
+  const params = new URLSearchParams({ type: CANONICAL.get(sourceOf(type)) ?? type });
   if (connectionId) params.set("connectionId", connectionId);
   return `${endpoint}?${params.toString()}`;
 }
@@ -192,7 +168,7 @@ function load(key: Key): Promise<void> {
         error:
           error instanceof ServerMessage
             ? error.message
-            : "Couldn’t load this widget. Try reconnecting the source.",
+            : "Couldn’t load this widget.",
         loading: false,
       });
     } finally {

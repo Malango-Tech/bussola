@@ -5,7 +5,7 @@ import {
   renderWidget,
   servedDemo,
   stubLayout,
-} from "@/components/dashboard/widgets/renderers/test-harness";
+} from "@/components/dashboard/widgets/test-harness";
 import { WIDGET_FIELDS, projectPayload } from "./fields";
 import { WIDGET_REGISTRY, type WidgetType } from "./registry";
 import type { WirePayload } from "./snapshots";
@@ -30,13 +30,6 @@ vi.mock("@/lib/widgets/widget-data-store", async (importOriginal) => ({
   useWidgetData: () => ({ data: store.served.data, error: null, loading: false }),
 }));
 
-// Eager charts: the lazy wrapper's skeleton would hide what each chart reads.
-vi.mock("@/components/dashboard/widgets/lazy-charts", async () => ({
-  LineChart: (await import("@/components/dashboard/widgets/line-chart")).LineChart,
-  ColumnChart: (await import("@/components/dashboard/widgets/column-chart")).ColumnChart,
-  DonutChart: (await import("@/components/dashboard/widgets/donut-chart")).DonutChart,
-  DualLineChart: (await import("@/components/dashboard/widgets/dual-line-chart")).DualLineChart,
-}));
 
 beforeAll(() => {
   stubLayout();

@@ -1,320 +1,109 @@
 "use client";
 
-import { useReducer } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import { Field, Input, Select } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { PROVIDER_CATALOG } from "@/lib/connectors/catalog";
-import {
-  CHANNEL_LABEL,
-  COMPARATOR_LABEL,
-  COOLDOWN_CHOICES,
-  type AlertableConnection,
-  type ChannelRow,
-  type Comparator,
-  type MetricOption,
-  type NewRule,
-} from "./types";
+import { CHANNEL, COMPARATOR_LABEL, type AlertableConnection, type ChannelRow, type Comparator, type MetricOption, type NewRule } from "./types";
 
-export type RuleFormState = {
-  connectionId: string;
-  metricKey: string;
-  comparator: Comparator;
-  /** As typed, so a half-entered "-" or "1e" does not get rewritten. */
-  threshold: string;
-  channelIds: string[];
-  cooldown: number;
-  saving: boolean;
-};
-
-export type RuleFormAction =
-  /** `metric` is the new source's first metric, whose defaults come with it. */
-  | { type: "connection"; id: string; metric?: MetricOption }
-  | { type: "metric"; key: string; metric?: MetricOption }
-  | { type: "comparator"; value: Comparator }
-  | { type: "threshold"; value: string }
-  | { type: "cooldown"; value: number }
-  | { type: "toggleChannel"; id: string }
-  | { type: "saving"; value: boolean };
+const COOLDOWNS = [15, 30, 60, 180, 360, 720, 1440];
 
 /**
- * The rule form's state transitions.
- *
- * Picking a source or a metric replaces the comparator and threshold with the
- * metric's own defaults: a threshold typed for "failed deploys" means nothing
- * once the rule watches MRR. The component looks the metric up and passes it
- * in, so this stays a pure function of what was chosen.
+ * A metric brings its own comparator and threshold: a number typed for "failed
+ * deploys" means nothing once the rule watches MRR. The threshold stays text,
+ * so a half-entered "-" is not rewritten.
  */
-export function ruleFormReducer(
-  state: RuleFormState,
-  action: RuleFormAction,
-): RuleFormState {
-  switch (action.type) {
-    case "connection":
-      return action.metric
-        ? { ...state, connectionId: action.id, ...defaultsOf(action.metric) }
-        : { ...state, connectionId: action.id };
-    case "metric":
-      return action.metric
-        ? { ...state, ...defaultsOf(action.metric), metricKey: action.key }
-        : { ...state, metricKey: action.key };
-    case "comparator":
-      return { ...state, comparator: action.value };
-    case "threshold":
-      return { ...state, threshold: action.value };
-    case "cooldown":
-      return { ...state, cooldown: action.value };
-    case "toggleChannel":
-      return {
-        ...state,
-        channelIds: state.channelIds.includes(action.id)
-          ? state.channelIds.filter((id) => id !== action.id)
-          : [...state.channelIds, action.id],
-      };
-    case "saving":
-      return { ...state, saving: action.value };
-  }
-}
+const defaultsOf = (metric?: MetricOption) => ({
+  metric: metric?.key ?? "",
+  comparator: (metric?.defaultComparator ?? "above") as Comparator,
+  threshold: String(metric?.defaultThreshold ?? 0),
+});
 
-function defaultsOf(metric: MetricOption) {
-  return {
-    metricKey: metric.key,
-    comparator: metric.defaultComparator,
-    threshold: String(metric.defaultThreshold),
-  };
-}
-
-/** The first source, its first metric, and that metric's defaults. */
-export function initialRuleForm(
-  connections: AlertableConnection[],
-  metrics: MetricOption[],
-): RuleFormState {
-  const connectionId = connections[0]?.id ?? "";
-  const provider = connections[0]?.provider;
-  const metric = metrics.find((m) => m.provider === provider);
-  return {
-    connectionId,
-    metricKey: metric?.key ?? "",
-    comparator: metric?.defaultComparator ?? "above",
-    threshold: String(metric?.defaultThreshold ?? 0),
-    channelIds: [],
-    cooldown: 60,
-    saving: false,
-  };
-}
-
-export function RuleForm({
-  id,
-  connections,
-  metrics,
-  channels,
-  onCancel,
-  onCreate,
-}: {
-  /** For the toggle that opens it to point `aria-controls` at. */
-  id?: string;
+export function RuleForm({ connections, metrics, channels, onCancel, onCreate }: {
   connections: AlertableConnection[];
   metrics: MetricOption[];
   channels: ChannelRow[];
   onCancel: () => void;
-  onCreate: (input: NewRule) => Promise<boolean>;
+  onCreate: (input: NewRule) => Promise<unknown>;
 }) {
-  const [form, dispatch] = useReducer(
-    ruleFormReducer,
-    undefined,
-    () => initialRuleForm(connections, metrics),
-  );
-  const connection = connections.find((c) => c.id === form.connectionId);
+  /** Only this source's metrics: a Stripe rule cannot watch Railway. */
+  const metricsOf = (connectionId: string) => {
+    const provider = connections.find((c) => c.id === connectionId)?.provider;
+    return metrics.filter((m) => m.provider === provider);
+  };
+  const [form, setForm] = useState(() => {
+    const connectionId = connections[0]?.id ?? "";
+    return { connectionId, ...defaultsOf(metricsOf(connectionId)[0]), channelIds: [] as string[], cooldownMinutes: 60 };
+  });
+  const [saving, setSaving] = useState(false);
+  const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
 
-  /** Only this source's metrics — a Stripe rule cannot watch Railway. */
-  const available = metrics.filter(
-    (metric) => metric.provider === connection?.provider,
-  );
-  const metric =
-    available.find((m) => m.key === form.metricKey) ?? available[0];
+  const available = metricsOf(form.connectionId);
+  const metric = available.find((m) => m.key === form.metric);
+  const threshold = Number(form.threshold);
+  const valid = metric && form.threshold.trim() !== "" && Number.isFinite(threshold);
 
-  function chooseConnection(id: string) {
-    const provider = connections.find((c) => c.id === id)?.provider;
-    dispatch({
-      type: "connection",
-      id,
-      metric: metrics.find((m) => m.provider === provider),
-    });
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    await onCreate({ ...form, threshold });
+    setSaving(false);
   }
-
-  function chooseMetric(key: string) {
-    dispatch({
-      type: "metric",
-      key,
-      metric: available.find((m) => m.key === key),
-    });
-  }
-
-  const numeric = Number(form.threshold);
-  const valid =
-    Boolean(form.connectionId && form.metricKey) && Number.isFinite(numeric);
 
   return (
-    <div
-      id={id}
-      role="group"
-      aria-label="New rule"
-      className="space-y-4 rounded-lg border border-border p-4"
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-connection">Source</Label>
-          <Select
-            id="rule-connection"
-            value={form.connectionId}
-            onChange={(event) => chooseConnection(event.target.value)}
-          >
-            {connections.map((connection) => (
-              <option key={connection.id} value={connection.id}>
-                {connection.label} ({PROVIDER_CATALOG[connection.provider].name})
-              </option>
-            ))}
+    <Modal onClose={onCancel} title="New rule" className="max-w-lg">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <Field id="rule-connection" label="Source">
+          <Select id="rule-connection" value={form.connectionId} onChange={(e) => set({ connectionId: e.target.value, ...defaultsOf(metricsOf(e.target.value)[0]) })}>
+            {connections.map((c) => <option key={c.id} value={c.id}>{c.label} ({PROVIDER_CATALOG[c.provider].name})</option>)}
           </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-metric">Watch</Label>
-          <Select
-            id="rule-metric"
-            aria-describedby={metric ? "rule-metric-description" : undefined}
-            value={form.metricKey}
-            onChange={(event) => chooseMetric(event.target.value)}
-          >
-            {available.map((metric) => (
-              <option key={metric.key} value={metric.key}>
-                {metric.label}
-              </option>
-            ))}
+        </Field>
+        <Field id="rule-metric" label="Watch">
+          <Select id="rule-metric" value={form.metric} onChange={(e) => set(defaultsOf(available.find((m) => m.key === e.target.value)))}>
+            {available.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </Select>
-          {metric ? (
-            <p
-              id="rule-metric-description"
-              className="text-xs text-muted-foreground"
-            >
-              {metric.description}
-            </p>
-          ) : null}
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field id="rule-comparator" label="When it">
+            <Select id="rule-comparator" value={form.comparator} onChange={(e) => set({ comparator: e.target.value as Comparator })}>
+              {Object.entries(COMPARATOR_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+          </Field>
+          <Field id="rule-threshold" label="Threshold">
+            <Input id="rule-threshold" type="number" step="any" value={form.threshold} onChange={(e) => set({ threshold: e.target.value })} />
+          </Field>
         </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-comparator">When it</Label>
-          <Select
-            id="rule-comparator"
-            value={form.comparator}
-            onChange={(event) =>
-              dispatch({
-                type: "comparator",
-                value: event.target.value as Comparator,
-              })
-            }
-          >
-            {(Object.keys(COMPARATOR_LABEL) as Comparator[]).map((key) => (
-              <option key={key} value={key}>
-                {COMPARATOR_LABEL[key]}
-              </option>
-            ))}
+        <Field id="rule-cooldown" label="Don’t repeat within">
+          <Select id="rule-cooldown" value={form.cooldownMinutes} onChange={(e) => set({ cooldownMinutes: Number(e.target.value) })}>
+            {COOLDOWNS.map((n) => <option key={n} value={n}>{n < 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`}</option>)}
           </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-threshold">Threshold</Label>
-          <Input
-            id="rule-threshold"
-            type="number"
-            step="any"
-            value={form.threshold}
-            onChange={(event) =>
-              dispatch({ type: "threshold", value: event.target.value })
-            }
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-cooldown">Don’t repeat within</Label>
-          <Select
-            id="rule-cooldown"
-            aria-describedby="rule-cooldown-hint"
-            value={String(form.cooldown)}
-            onChange={(event) =>
-              dispatch({ type: "cooldown", value: Number(event.target.value) })
-            }
-          >
-            {COOLDOWN_CHOICES.map((minutes) => (
-              <option key={minutes} value={String(minutes)}>
-                {minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`}
-              </option>
-            ))}
-          </Select>
-          <p id="rule-cooldown-hint" className="text-xs text-muted-foreground">
-            Recoveries are always sent immediately.
-          </p>
-        </div>
-      </div>
-
-      {/* Toggle buttons rather than one control, so they are grouped and
-          named by the label instead of being labelled by it. */}
-      <div
-        role="group"
-        aria-labelledby="rule-notify-label"
-        className="space-y-1.5"
-      >
-        <Label id="rule-notify-label">Notify</Label>
-        {channels.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            No channels yet — this rule will record here and nowhere else.
-          </p>
-        ) : (
+        </Field>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Notify</legend>
+          {channels.length === 0 ? <p className="text-xs text-muted-foreground">No channels yet.</p> : null}
           <div className="flex flex-wrap gap-2">
             {channels.map((channel) => {
               const on = form.channelIds.includes(channel.id);
               return (
                 <Button
                   key={channel.id}
-                  type="button"
                   size="sm"
                   variant={on ? "default" : "outline"}
                   aria-pressed={on}
-                  onClick={() =>
-                    dispatch({ type: "toggleChannel", id: channel.id })
-                  }
+                  onClick={() => set({ channelIds: on ? form.channelIds.filter((id) => id !== channel.id) : [...form.channelIds, channel.id] })}
                 >
-                  {CHANNEL_LABEL[channel.kind]} · {channel.label}
+                  {channel.label} ({CHANNEL[channel.kind].label})
                 </Button>
               );
             })}
           </div>
-        )}
-      </div>
-
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          disabled={!valid || form.saving}
-          onClick={async () => {
-            dispatch({ type: "saving", value: true });
-            await onCreate({
-              connectionId: form.connectionId,
-              metric: form.metricKey,
-              comparator: form.comparator,
-              threshold: numeric,
-              channelIds: form.channelIds,
-              cooldownMinutes: form.cooldown,
-            });
-            dispatch({ type: "saving", value: false });
-          }}
-        >
-          {form.saving ? "Creating…" : "Create rule"}
-        </Button>
-      </div>
-    </div>
+        </fieldset>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button type="submit" disabled={!valid || saving}>{saving ? "Creating…" : "Create rule"}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

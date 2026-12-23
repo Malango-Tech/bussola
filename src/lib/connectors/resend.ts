@@ -1,3 +1,4 @@
+import { day } from "@/lib/format/date";
 import type {
   ConnectionCredentials,
   Connector,
@@ -172,7 +173,7 @@ function isoDaysAgo(days: number): string {
 function dayLabel(period: string): string {
   const date = new Date(period);
   if (Number.isNaN(date.getTime())) return period;
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return day(date);
 }
 
 /**

@@ -143,7 +143,7 @@ export function buildDeployTrail(
           status,
         },
       ],
-      detail: `Latest · ${rawStatusLabel(latestStatus)}`,
+      detail: `Latest, ${rawStatusLabel(latestStatus)}`,
     };
   }
 
@@ -166,8 +166,8 @@ export function buildDeployTrail(
     points,
     detail:
       failed > 0
-        ? `${chronological.length} deploys · ${failed} issues · ${rawStatusLabel(current)}`
-        : `${chronological.length} deploys · ${rawStatusLabel(current)}`,
+        ? `${chronological.length} deploys, ${failed} issues, ${rawStatusLabel(current)}`
+        : `${chronological.length} deploys, ${rawStatusLabel(current)}`,
   };
 }
 

@@ -375,7 +375,7 @@ export async function fetchSupabaseDashboard(
       provider: "supabase" as const,
       status,
       detail: p.region
-        ? `${friendlyStatusLabel(status)} · ${p.region}`
+        ? `${friendlyStatusLabel(status)}, ${p.region}`
         : friendlyStatusLabel(status),
       updatedAt: p.created_at,
     };
@@ -487,7 +487,7 @@ export async function fetchSupabaseDashboard(
       total: requestTotal,
       days: 7,
       label: usageAvailable
-        ? `Across ${detailProjects.length} project${detailProjects.length === 1 ? "" : "s"} · 7 days`
+        ? `Across ${detailProjects.length} project${detailProjects.length === 1 ? "" : "s"}, 7 days`
         : "No usage data yet",
     },
     advisors: advisorSummary,
@@ -497,14 +497,4 @@ export async function fetchSupabaseDashboard(
       return rank[a.level] - rank[b.level];
     }),
   };
-}
-
-/** Back-compat for status-board and older callers. */
-export async function fetchSupabaseProjects(apiKey: string): Promise<{
-  items: StatusItem[];
-  healthy: number;
-  total: number;
-}> {
-  const dash = await fetchSupabaseDashboard(apiKey);
-  return { items: dash.items, healthy: dash.healthy, total: dash.total };
 }

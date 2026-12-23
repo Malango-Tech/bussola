@@ -109,13 +109,15 @@ export async function GET(request: Request, { params }: Params) {
     cursor: searchParams.get("cursor"),
   });
 
-  const body =
+  const body: Record<string, unknown> =
     result.status === 200
       ? projectPayload(
           matching.map((widget) => widget.widgetType as WidgetType),
           applyFilter(type, envelopeFor(configs), result.body),
         )
-      : result.body;
+      : { error: "This source is not answering right now." };
+  // What the provider said went wrong is the owner's to read, not a visitor's.
+  if ("_sync" in body) body._sync = { ...(body._sync as object), lastError: null };
 
   return NextResponse.json(body, {
     status: result.status,

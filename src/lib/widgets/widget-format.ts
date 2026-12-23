@@ -1,68 +1,3 @@
-import type { PaymentItem, TrackerPoint } from "@/lib/connectors/types";
-
-/** Deploy-style states, in the same badge vocabulary across every provider. */
-export function deployBadgeVariant(
-  status: TrackerPoint["status"],
-): "secondary" | "outline" | "destructive" {
-  switch (status) {
-    case "ok":
-      return "outline";
-    case "warn":
-      return "secondary";
-    case "error":
-      return "destructive";
-    case "idle":
-      return "secondary";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
-/** Payment outcomes, in the same badge vocabulary as deploy states. */
-export function paymentBadgeVariant(
-  status: PaymentItem["status"],
-): "secondary" | "outline" | "destructive" {
-  switch (status) {
-    case "succeeded":
-      return "outline";
-    case "pending":
-      return "secondary";
-    case "refunded":
-      return "secondary";
-    case "failed":
-      return "destructive";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
-/**
- * Status vocabulary as a coloured badge, for states worth reading at a glance:
- * a bounced email or a failed domain should be findable without reading a word.
- */
-export function toneBadgeVariant(
-  tone: TrackerPoint["status"],
-): "success" | "warning" | "destructive" | "secondary" {
-  switch (tone) {
-    case "ok":
-      return "success";
-    case "warn":
-      return "warning";
-    case "error":
-      return "destructive";
-    case "idle":
-      return "secondary";
-    default: {
-      const _exhaustive: never = tone;
-      return _exhaustive;
-    }
-  }
-}
-
 export function formatCores(value: number): string {
   return `${value.toFixed(value >= 1 ? 2 : 3)} cores`;
 }
@@ -95,7 +30,7 @@ export function shortId(id: string): string {
  * `shortAge` is the dense form for badges sitting next to a status; this is the
  * one for a table column that has to read as a sentence on its own.
  */
-export function relativeAge(iso?: string | null): string | null {
+export function relativeAge(iso?: string | Date | null): string | null {
   if (!iso) return null;
   const ms = Date.now() - new Date(iso).getTime();
   if (Number.isNaN(ms)) return null;

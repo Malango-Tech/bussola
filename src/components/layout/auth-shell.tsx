@@ -1,37 +1,18 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { BussolaMark } from "@/components/brand/bussola-mark";
+import { Mark } from "@/components/brand/mark";
 
-/** Shared frame for the setup / login screens: one gradient field, one
- *  centered column, one lockup. */
-export function AuthShell({
-  title = "Bussola",
-  description,
-  children,
-}: {
-  title?: ReactNode;
-  description: ReactNode;
-  children: ReactNode;
-}) {
+/** The frame for every screen outside the app: sign-in, invitations, dead links, errors. */
+export function AuthShell({ title, description, children }: { title: ReactNode; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_25%,var(--color-almond-cream-200),transparent_42%),radial-gradient(circle_at_85%_5%,var(--color-taupe-200),transparent_38%)] dark:bg-[radial-gradient(circle_at_15%_25%,var(--color-dark-coffee-900),transparent_42%),radial-gradient(circle_at_85%_5%,var(--color-black-800),transparent_38%)]"
-      />
-      <div className="relative w-full max-w-sm space-y-6">
+    <main className="planes flex flex-1 flex-col items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm space-y-6 rounded-2xl border bg-card p-6 sm:p-8">
         <div className="space-y-2">
-          <div className="flex items-center gap-2.5">
-            <BussolaMark className="size-8 text-almond-cream-400" />
-            <span className="text-2xl font-semibold tracking-tight">
-              {title}
-            </span>
-          </div>
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <Mark className="mb-5 size-10" />
+          <h1 className="text-2xl leading-tight font-medium tracking-tight">{title}</h1>
+          {description ? <p className="text-muted-foreground">{description}</p> : null}
         </div>
         {children}
       </div>
-    </div>
+    </main>
   );
 }
