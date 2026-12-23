@@ -14,7 +14,6 @@ const metric = (
   key,
   provider,
   label: key,
-  description: `About ${key}`,
   defaultComparator,
   defaultThreshold,
 });
@@ -56,7 +55,6 @@ describe("RuleForm", () => {
     renderForm();
     expect(screen.getByLabelText("Source")).toHaveValue("con_railway");
     expect(screen.getByLabelText("Watch")).toHaveValue("railway.crashedServices");
-    expect(screen.getByLabelText("Watch")).toHaveAccessibleDescription("About railway.crashedServices");
     expect(screen.getByLabelText("When it")).toHaveValue("above");
     expect(screen.getByLabelText("Threshold")).toHaveValue(0);
     expect(screen.getByLabelText("Don’t repeat within")).toHaveValue("60");

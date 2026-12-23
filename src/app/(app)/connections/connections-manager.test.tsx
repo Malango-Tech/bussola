@@ -48,7 +48,7 @@ describe("ConnectionsManager, as a member", () => {
     const connect = screen.getByRole("button", { name: "Connect" });
     expect(connect).toBeDisabled();
     expect(connect).toHaveAccessibleDescription(
-      /Only an owner or admin can connect, replace or remove a source/,
+      /Only an owner or admin can connect or change a source/,
     );
   });
 
@@ -107,7 +107,7 @@ describe("several accounts of one source", () => {
     renderAs("admin", both);
     expect(screen.getByRole("group", { name: "Vercel" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Vercel Agency" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Add another account" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add account" }));
     expect(await screen.findByLabelText("Name")).toHaveValue("Vercel 3");
   });
 

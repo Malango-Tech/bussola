@@ -32,9 +32,9 @@ function table<T extends { id: string }>(rows: T[] | undefined, empty: string, c
 }
 
 /** "5/6 healthy", the shape every fleet-style card shares. */
-const ratio = (label: string, healthy = 0, total = 0, noun: string, all: string, empty: string) =>
+const ratio = (healthy = 0, total = 0, noun: string, all: string, empty: string) =>
   total === 0 ? <Message title={empty} /> : (
-    <Stat label={label} value={`${healthy}/${total}`} hint={count(total, noun)} trend={healthy === total ? all : undefined} tone="ok" />
+    <Stat value={`${healthy}/${total}`} hint={count(total, noun)} trend={healthy === total ? all : undefined} tone="ok" />
   );
 
 /* Stripe and Lemon Squeezy report the same shapes under different names. */
@@ -44,10 +44,9 @@ function mrr(revenue?: RevenueSummary) {
   const trialing = revenue.trialingSubscriptions > 0 ? `, ${revenue.trialingSubscriptions} trialing` : "";
   return (
     <Stat
-      label="Monthly recurring revenue"
       value={formatMoney(revenue.mrr, revenue.currency.toUpperCase())}
       hint={`${revenue.activeSubscriptions} active${trialing}`}
-      trend={revenue.truncated ? "Partial, very large account" : undefined}
+      trend={revenue.truncated ? "Partial" : undefined}
     />
   );
 }
@@ -55,7 +54,7 @@ function mrr(revenue?: RevenueSummary) {
 /** The volume point has no currency of its own, so it borrows the subscriptions'. */
 const revenue30d = (volume: MoneyPoint | undefined, revenue: RevenueSummary | undefined, fallback: string, empty: string) =>
   volume
-    ? <Stat label="Revenue (30 days)" value={formatMoney(volume.value, (revenue?.currency ?? fallback).toUpperCase())} hint={volume.display} />
+    ? <Stat value={formatMoney(volume.value, (revenue?.currency ?? fallback).toUpperCase())} hint={volume.display} />
     : <Message title={empty} />;
 
 const payments = (rows?: PaymentItem[]) =>
@@ -73,7 +72,7 @@ const ATTEMPT: Record<string, string> = {
 };
 
 function deployHealth({ deployHealth: health }: ServedSnapshot<"railway">) {
-  if (!health) return <Message title="No services found for this connection." />;
+  if (!health) return <Message title="No services found." />;
   const { active, behindCount: behind, inFlight } = health;
   const crashed = active.status === "crashed";
   const failed = health.failedSinceActive.slice(0, 3);
@@ -122,7 +121,7 @@ const usage = (key: RailwayMetricSeries["key"], empty: string) => function Usage
 
 /** Does not say why: a restricted key is likely, but the same flag covers an outage. */
 const resendMissing = (what: string) => (
-  <Message title={`Resend didn’t return ${what}. A restricted API key is the usual cause — check the connection if it persists.`} fix="Check connection" />
+  <Message title={`No ${what}. The API key may be restricted.`} fix="Check connection" />
 );
 
 type ResendMetrics = NonNullable<ServedSnapshot<"resend">["metrics"]>;
@@ -147,11 +146,11 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
   "railway-fleet": ({ fleet }) => {
     if (!fleet?.total) return <Message title="No Railway services found." />;
     const issues = fleet.crashed + fleet.degraded;
-    const hint = issues > 0 ? `${issues} ${issues === 1 ? "needs" : "need"} attention` : fleet.sleeping > 0 ? `${fleet.sleeping} sleeping` : "All services checked";
-    return <Stat label="Healthy services" value={`${fleet.healthy}/${fleet.total}`} hint={hint} trend={fleet.healthy === fleet.total ? "All healthy" : undefined} tone="ok" />;
+    const hint = issues > 0 ? `${issues} ${issues === 1 ? "needs" : "need"} attention` : fleet.sleeping > 0 ? `${fleet.sleeping} sleeping` : undefined;
+    return <Stat value={`${fleet.healthy}/${fleet.total}`} hint={hint} trend={fleet.healthy === fleet.total ? "All healthy" : undefined} tone="ok" />;
   },
   "railway-resources": ({ resources }) => {
-    if (resources?.cpuCores == null && resources?.memoryGb == null) return <Message title="No CPU/memory metrics yet (needs a running deploy)." />;
+    if (resources?.cpuCores == null && resources?.memoryGb == null) return <Message title="No CPU or memory metrics yet." />;
     // Different units, so each bar is drawn on its own scale.
     return (
       <div className="flex flex-1 flex-col justify-center gap-3">
@@ -163,7 +162,7 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
       </div>
     );
   },
-  "railway-usage": ({ usage: rows }) => rows?.length ? <Bars rows={rows} note="Current billing cycle" /> : <Message title="No usage estimate available for this token/plan." />,
+  "railway-usage": ({ usage: rows }) => rows?.length ? <Bars rows={rows} note="Current billing cycle" /> : <Message title="No usage estimate available." />,
   "railway-deploys": ({ recentDeploys }) => table(recentDeploys, "No recent deployments.", [
     ["Service", (row) => <Named name={row.serviceName} sub={row.projectName} />],
     ["Status", (row) => <Status tone={row.status}>{row.rawStatus.toLowerCase()}</Status>],
@@ -175,11 +174,10 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
     ["Status", (row) => <Status tone={row.status}>{statusLabel(row.status)}</Status>],
   ]),
   "railway-billing": ({ billing }) => {
-    if (!billing) return <Message title="Railway didn’t return billing. It is workspace-scoped, so a project token cannot read it." />;
+    if (!billing) return <Message title="Billing needs a workspace token." />;
     const money = (amount: number) => formatMoney(amount, billing.currency.toUpperCase());
     return (
       <Stat
-        label="Estimated bill"
         value={billing.estimatedBill === null ? "—" : money(billing.estimatedBill)}
         hint={billing.currentUsage === null ? billing.workspaceName : `${money(billing.currentUsage)} used so far`}
         trend={billing.cycleStart && billing.cycleEnd ? `${day(billing.cycleStart)} – ${day(billing.cycleEnd)}` : undefined}
@@ -189,11 +187,11 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
   "railway-cpu": usage("cpu", "No CPU metrics reported."),
   "railway-memory": usage("memory", "No memory metrics reported."),
   "railway-egress": usage("egress", "No egress metrics reported."),
-  "railway-disk": usage("disk", "No disk metrics — this project has no volumes attached."),
+  "railway-disk": usage("disk", "No volumes attached."),
 
   "netlify-tracker": ({ items, trackers }) => {
     const site = items?.[0];
-    if (!site) return <Message title="No sites found for this connection." />;
+    if (!site) return <Message title="No sites found." />;
     const points = trackers?.[site.id];
     if (!points?.length) return <Message title="No deployment history yet." />;
     return (
@@ -205,18 +203,17 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
     );
   },
   "netlify-sites": ({ items }) => statuses(items, "No Netlify sites found."),
-  "netlify-health": ({ healthy, total }) => ratio("Ready sites", healthy, total, "site", "All ready", "No Netlify sites found."),
+  "netlify-health": ({ healthy, total }) => ratio(healthy, total, "site", "All ready", "No Netlify sites found."),
   "netlify-deploys": ({ recentDeploys }) => table(recentDeploys, "No recent deployments.", [
     ["Site", (row) => <Named name={row.siteName} sub={row.branch} />],
     ["Status", (row) => <Status tone={row.status}>{row.rawState.replace(/_/g, " ")}</Status>],
     ["When", (row) => <When>{dayTime(row.createdAt)}</When>],
   ]),
   "netlify-builds": ({ buildMinutes: builds }) => {
-    if (!builds) return <Message title="No build-minute data for this account/token." />;
+    if (!builds) return <Message title="No build minutes available." />;
     const delta = builds.deltaPct;
     return (
       <Stat
-        label="Build minutes"
         value={String(builds.current)}
         hint={builds.label}
         trend={delta != null ? `${delta > 0 ? "+" : ""}${delta}% vs prior` : builds.previous > 0 ? `Prev ${builds.previous}` : undefined}
@@ -231,27 +228,25 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
     />
   ) : <Message title="No Netlify Forms on connected sites." />,
 
-  "supabase-health": ({ healthy, total }) => ratio("Healthy projects", healthy, total, "project", "All healthy", "No Supabase projects found."),
+  "supabase-health": ({ healthy, total }) => ratio(healthy, total, "project", "All healthy", "No Supabase projects found."),
   "supabase-projects": ({ items }) => statuses(items, "No Supabase projects found."),
   "supabase-services": ({ services }) => statuses(
     services?.map((row) => ({ ...row, name: `${row.projectName} / ${row.serviceName}` })),
-    "No service health data yet (check PAT permissions).",
+    "No service health data yet.",
   ),
   "supabase-traffic": ({ traffic }) => traffic?.some((row) => row.value) ? <Bars rows={traffic} note="Last 7 days" /> : <Message title="No API traffic in the last 7 days." />,
   "supabase-requests": ({ requestVolume: volume }) => volume?.total ? (
     <Stat
-      label={`${volume.days}-day requests`}
       value={new Intl.NumberFormat(undefined, { notation: volume.total >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(volume.total)}
       hint={volume.label}
     />
   ) : <Message title="No API requests recorded yet." />,
   "supabase-advisors": ({ advisors }) => {
     if (!advisors) return <Message title="No advisor data available." />;
-    if (!advisors.total) return <Stat label="Security findings" value="0" hint="No open issues" trend="Clean" tone="ok" />;
+    if (!advisors.total) return <Stat value="0" trend="All clear" tone="ok" />;
     return (
       <>
         <Stat
-          label="Security findings"
           value={String(advisors.total)}
           hint={`${count(advisors.errors, "error")}, ${count(advisors.warnings, "warning")}`}
           trend={advisors.errors > 0 ? "Needs attention" : "Review suggested"}
@@ -263,22 +258,21 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
       </>
     );
   },
-  "supabase-advisor-issues": ({ advisorIssues }) => table(advisorIssues, "No advisor findings — nothing to fix.", [
+  "supabase-advisor-issues": ({ advisorIssues }) => table(advisorIssues, "No findings.", [
     ["Finding", (row) => <Named name={row.title} sub={`${row.projectName}, ${row.kind}`} />],
     ["Level", (row) => <Status tone={row.status}>{row.level}</Status>],
   ]),
 
   "qonto-balance": ({ balances, liquidity }) => balances?.length && liquidity
-    ? <Stat label="Total cash" value={formatMoney(liquidity.booked, liquidity.currency)} hint={balances.length === 1 ? balances[0]!.accountName : `${balances.length} accounts`} />
+    ? <Stat value={formatMoney(liquidity.booked, liquidity.currency)} hint={balances.length === 1 ? balances[0]!.accountName : `${balances.length} accounts`} />
     : <Message title="No Qonto accounts found." />,
   "qonto-liquidity": ({ liquidity }) => {
     if (!liquidity?.accountCount) return <Message title="No Qonto accounts found." />;
     const { available, currency, pendingDelta } = liquidity;
-    return <Stat label="Available to spend" value={formatMoney(available, currency)} hint={pendingDelta > 0 ? `${formatMoney(pendingDelta, currency)} tied in pending` : "No pending hold"} />;
+    return <Stat value={formatMoney(available, currency)} hint={pendingDelta > 0 ? `${formatMoney(pendingDelta, currency)} tied in pending` : undefined} />;
   },
   "qonto-cashflow": ({ cashflow30d: flow }) => flow ? (
     <Stat
-      label={`${flow.days}-day net`}
       value={formatSignedMoney(flow.net, flow.currency)}
       hint={count(flow.transactionCount, "transaction")}
       trend={flow.net > 0 ? "Cash positive" : flow.net < 0 ? "Cash negative" : "Flat"}
@@ -310,7 +304,7 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
     return (
       <>
         <Figure>{formatMoney(last, history.currency)}</Figure>
-        <Note>{formatSignedMoney(delta, history.currency)} in {history.days} days, settled only{history.incomplete ? ", partial window" : ""}</Note>
+        <Note>{formatSignedMoney(delta, history.currency)} in {history.days} days{history.incomplete ? ", partial" : ""}</Note>
         <SeriesChart className="mt-2" label="Balance" points={history.points.map((p) => ({ label: p.label, value: p.balance, display: formatMoney(p.balance, history.currency) }))} />
       </>
     );
@@ -324,7 +318,7 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
   "lemonsqueezy-orders": ({ orders }) => payments(orders),
 
   "sentry-issues": ({ unresolved = 0, events24h = 0, truncated }) => (
-    <Stat label="Unresolved issues" value={`${unresolved}${truncated ? "+" : ""}`} hint={`${events24h.toLocaleString()} events in 24h`} trend={unresolved ? undefined : "All clear"} tone="ok" />
+    <Stat value={`${unresolved}${truncated ? "+" : ""}`} hint={`${events24h.toLocaleString()} events in 24h`} trend={unresolved ? undefined : "All clear"} tone="ok" />
   ),
   "sentry-recent": ({ issues }) => table(issues, "No unresolved issues.", [
     ["Issue", (row) => <Named dot={row.status} announce name={row.title} sub={row.projectName || row.culprit || row.level} />],
@@ -387,7 +381,7 @@ export const SNAPSHOT_RENDERERS: SnapshotRenderers = {
     ["When", (row) => <When>{dayTime(row.createdAt)}</When>],
   ]),
 
-  "status-board": ({ items }) => statuses(items, "Nothing to show yet. Choose this widget’s sources in edit mode.", true),
+  "status-board": ({ items }) => statuses(items, "No sources chosen.", true),
 };
 
 /** Widgets that fetch for themselves rather than read a snapshot. */
@@ -403,7 +397,7 @@ export const READ_THROUGH_WIDGETS: Record<ReadThroughWidgetType, ComponentType<{
  */
 export function renderSnapshotWidget(type: SnapshotWidgetType, payload: WirePayload): ReactNode {
   if (!Object.hasOwn(SNAPSHOT_RENDERERS, type)) {
-    return <Message title="This widget is no longer available. Remove it from the dashboard in edit mode." />;
+    return <Message title="This widget no longer exists." />;
   }
   return (SNAPSHOT_RENDERERS[type] as (data: WirePayload) => ReactNode)(payload);
 }

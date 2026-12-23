@@ -33,7 +33,7 @@ export function BillingSection() {
   const canManage = useCan("manageBilling");
 
   if (data === undefined) return <Loading label="Loading billing" />;
-  if (!data?.limits || !data.usage) return <p role="alert">Could not load billing. Reload the page to try again.</p>;
+  if (!data?.limits || !data.usage) return <p role="alert">Could not load billing.</p>;
   const { limits, usage } = data;
 
   async function open(path: string, body: object = {}) {
@@ -48,7 +48,7 @@ export function BillingSection() {
   const plans = (data.plans ?? []).filter((plan) => plan.intervals[interval]);
 
   return (
-    <Section title="Plan" description="Payments are handled by Stripe." actions={<Badge tone={data.active ? "ok" : "neutral"}>{data.planName}</Badge>}>
+    <Section title="Plan" actions={<Badge tone={data.active ? "ok" : "neutral"}>{data.planName}</Badge>}>
       <dl className="rows text-sm">
         {([
           ["Dashboards", of(usage.dashboards, limits.dashboards)],

@@ -21,10 +21,10 @@ export function SharedCanvas({ token, dashboardName, widgets, whiteLabel }: {
   return (
     <WidgetDataEndpoint endpoint={`/api/share/${token}/data`}>
       <main className="mx-auto w-full max-w-[90rem] space-y-6 px-4 py-8 sm:px-6">
-        <PageHeader title={dashboardName} description="Read-only, updates live" />
+        <PageHeader title={dashboardName} />
         {widgets.length
           ? <WidgetGrid widgets={widgets}>{(widget) => <WidgetFrame widget={widget} />}</WidgetGrid>
-          : <EmptyState title="This dashboard has no widgets yet" />}
+          : <EmptyState title="No widgets yet" />}
         {/* White-label removes the mark and the link, not the page. */}
         {whiteLabel ? null : (
           <footer className="flex items-center justify-center gap-2 pt-4 text-sm text-muted-foreground">

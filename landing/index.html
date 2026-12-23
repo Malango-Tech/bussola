@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bussola — finally a beautiful dashboard</title>
-    <meta name="description" content="Deploys, errors, revenue and cash on one canvas. 52 widgets from nine sources, with keys encrypted and read-only. Open source, hosted or on your own machine." />
+    <meta name="description" content="Deploys, errors, revenue and cash on one canvas. Open source, hosted or on your own machine." />
     <link rel="canonical" href="https://usebussola.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://usebussola.com/" />
     <meta property="og:title" content="Bussola — finally a beautiful dashboard" />
-    <meta property="og:description" content="Deploys, errors, revenue and cash on one canvas. 52 widgets from nine sources, with keys encrypted and read-only. Open source, hosted or on your own machine." />
+    <meta property="og:description" content="Deploys, errors, revenue and cash on one canvas. Open source, hosted or on your own machine." />
     <meta property="og:image" content="https://usebussola.com/assets/og-card.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#f9f2ea" media="(prefers-color-scheme: light)" />
@@ -32,7 +32,7 @@
     <main id="main">
       <section class="hero planes">
         <h1>finally a beautiful dashboard</h1>
-        <p class="lead">Deploys, errors, revenue and cash, on one canvas you actually want to look at. For people who run their own product and check eight tabs to know if it is fine.</p>
+        <p class="lead">Deploys, errors, revenue and cash on one canvas.</p>
         <p class="pills">
           <a class="pill" href="https://usebussola.app">Start free</a>
           <a class="pill ghost" href="#self-host">Run it yourself</a>
@@ -64,7 +64,7 @@
 
       <section id="sources" class="band">
         <h2>Point it at what you run</h2>
-        <p class="lead">Nine sources, 52 widgets, all of them on every plan. Turn the compass to see what each one reads.</p>
+        <p class="lead">Nine sources, 52 widgets.</p>
         <div class="compass">
           <div class="dial"><img src="assets/bussola-mark.svg" alt="" /></div>
           <ul class="sources">
@@ -72,123 +72,95 @@
             <label style="--i: 0"><input type="radio" name="source" checked aria-label="Railway" /><img src="assets/brands/railway.svg" alt="" /></label>
             <div class="reading">
               <h3>Railway</h3>
-              <p>Deploys, crashed services, CPU and memory, and what this billing cycle will cost.</p>
               <ul><li>Service Status</li><li>Deploy Health</li><li>Fleet Health</li><li>CPU &amp; Memory</li><li>Usage This Cycle</li><li>Recent Deploys</li><li>Projects</li><li>Usage &amp; Bill</li><li>CPU Usage</li><li>Memory Usage</li><li>Network Egress</li><li>Disk Usage</li></ul>
-              <p class="soft">Needs an account or project token.</p>
             </div>
           </li>
           <li>
             <label style="--i: 1"><input type="radio" name="source" aria-label="Stripe" /><img src="assets/brands/stripe.jpeg" alt="" /></label>
             <div class="reading">
               <h3>Stripe</h3>
-              <p>Recurring revenue, the last 30 days of volume, and the payments behind it.</p>
               <ul><li>MRR</li><li>Revenue (30d)</li><li>Recent Payments</li></ul>
-              <p class="soft">Needs a restricted key with read access to Charges, Subscriptions and Balance.</p>
             </div>
           </li>
           <li>
             <label style="--i: 2"><input type="radio" name="source" aria-label="Sentry" /><img src="assets/brands/sentry.svg" alt="" /></label>
             <div class="reading">
               <h3>Sentry</h3>
-              <p>What is broken, how often it happened today, and which projects are reporting.</p>
               <ul><li>Unresolved Issues</li><li>Recent Errors</li><li>Projects Board</li></ul>
-              <p class="soft">Needs a token with org:read and project:read.</p>
             </div>
           </li>
           <li>
             <label style="--i: 3"><input type="radio" name="source" aria-label="Qonto" /><img src="assets/brands/qonto.jpeg" alt="" /></label>
             <div class="reading">
               <h3>Qonto</h3>
-              <p>Cash across your accounts, what is spendable, and 30 days of money in and out.</p>
               <ul><li>Cash Balance</li><li>Available Liquidity</li><li>30-Day Net Cashflow</li><li>In vs Out</li><li>Accounts Overview</li><li>Account History</li><li>Recent Transactions</li></ul>
-              <p class="soft">Needs the API key from Qonto’s integrations page.</p>
             </div>
           </li>
           <li>
             <label style="--i: 4"><input type="radio" name="source" aria-label="Vercel" /><img src="assets/brands/vercel.svg" alt="" /></label>
             <div class="reading">
               <h3>Vercel</h3>
-              <p>The state of every project and the trail of deploys that led there.</p>
               <ul><li>Deploy Health</li><li>Projects Board</li><li>Recent Deploys</li></ul>
-              <p class="soft">Needs an access token, plus the team id for a team account.</p>
             </div>
           </li>
           <li>
             <label style="--i: 5"><input type="radio" name="source" aria-label="Supabase" /><img src="assets/brands/supabase.svg" alt="" /></label>
             <div class="reading">
               <h3>Supabase</h3>
-              <p>Project and service health, API traffic, and open security advisors.</p>
               <ul><li>Project Health</li><li>Projects Board</li><li>Service Health</li><li>API Traffic</li><li>Request Volume</li><li>Security Advisors</li><li>Advisor Issues</li></ul>
-              <p class="soft">Needs a personal access token, never a service key.</p>
             </div>
           </li>
           <li>
             <label style="--i: 6"><input type="radio" name="source" aria-label="Resend" /><img src="assets/brands/resend.svg" alt="" /></label>
             <div class="reading">
               <h3>Resend</h3>
-              <p>Whether your email arrives, gets opened and gets clicked.</p>
               <ul><li>Sending Domains</li><li>Recent Emails</li><li>Broadcasts</li><li>Emails &amp; Deliverability</li><li>Open Rate</li><li>Click Rate</li><li>Email Outcomes</li></ul>
-              <p class="soft">Needs an API key. A sending key still shows your domains.</p>
             </div>
           </li>
           <li>
             <label style="--i: 7"><input type="radio" name="source" aria-label="Netlify" /><img src="assets/brands/netlify.svg" alt="" /></label>
             <div class="reading">
               <h3>Netlify</h3>
-              <p>Publish status for every site, build minutes used, and form submissions.</p>
               <ul><li>Deploy Health</li><li>Sites Board</li><li>Sites Health</li><li>Recent Deploys</li><li>Build Minutes</li><li>Form Submissions</li></ul>
-              <p class="soft">Needs a personal access token.</p>
             </div>
           </li>
           <li>
             <label style="--i: 8"><input type="radio" name="source" aria-label="Lemon Squeezy" /><img src="assets/brands/lemonsqueezy.svg" alt="" /></label>
             <div class="reading">
               <h3>Lemon Squeezy</h3>
-              <p>Recurring revenue, store revenue and the latest orders.</p>
               <ul><li>MRR</li><li>Revenue (30d)</li><li>Recent Orders</li></ul>
-              <p class="soft">Needs an API key from your store settings.</p>
             </div>
           </li>
           </ul>
         </div>
       </section>
 
-      <section>
-        <h2>Your dashboard never waits for an API</h2>
-        <p class="lead">A worker reads each source on its own schedule and stores the result. Opening a dashboard only reads that copy, so it is instant, and looking at it more often never costs you a rate limit.</p>
-        <ol class="steps">
-          <li><h3>Connect</h3><p>Paste a token. Bussola makes a real request before saving it, so a wrong key fails now and not at 7 in the morning.</p></li>
-          <li><h3>Arrange</h3><p>Drag widgets onto a grid and resize them. Keep one canvas for money, one for infrastructure, one per client. It saves itself.</p></li>
-          <li><h3>Glance</h3><p>One look tells you whether things are fine. When a source stops answering, the widget says so instead of showing old numbers as new.</p></li>
-        </ol>
-      </section>
-
       <section class="planes one">
-        <h2>For the hours you are not looking</h2>
+        <h2>Built in</h2>
         <dl class="facts">
-          <div><dt>Alerts that know when to stop</dt><dd>Told once when a number crosses the line, and once when it is back. By email, Slack or Discord.</dd></div>
-          <div><dt>Links for people without an account</dt><dd>Share one dashboard read-only, with an expiry if you like. The link opens that canvas and nothing behind it.</dd></div>
-          <div><dt>A seat for your assistant</dt><dd>The MCP server lets an agent read your numbers and arrange dashboards. It can never see or change a key.</dd></div>
-          <div><dt>Two of the same thing</dt><dd>Two Stripe accounts, three Railway workspaces, a client’s Qonto beside your own. Each widget picks the one it reads.</dd></div>
+          <div><dt>Alerts</dt><dd>By email, Slack or Discord.</dd></div>
+          <div><dt>Share links</dt><dd>Read-only, no account needed.</dd></div>
+          <div><dt>MCP server</dt><dd>Your assistant reads along.</dd></div>
+          <div><dt>Several accounts</dt><dd>As many per source as you have.</dd></div>
         </dl>
       </section>
 
       <section id="keys" class="band split">
         <div>
-          <h2>You are handing over keys. Here is what happens to them.</h2>
-          <p class="lead">They are encrypted with AES-256-GCM before they are stored and only opened by the process that makes the request. No page, log or agent gets them back. Delete a connection and its key and data go with it.</p>
+          <h2>Your keys stay yours</h2>
+          <p class="lead">Encrypted with AES-256-GCM. Never shown again.</p>
         </div>
         <div class="split">
           <div class="can">
             <h3>Bussola can</h3>
-            <ul><li>Read status, counts and balances</li><li>Keep one sample an hour as history</li><li>Show a shared dashboard, read-only</li></ul>
+            <ul><li>Read your numbers</li><li>Keep their history</li></ul>
           </div>
           <div class="can">
-            <h3>There is no code to</h3>
-            <ul><li>Restart a service</li><li>Refund a charge or move money</li><li>Show a stored key again</li></ul>
+            <h3>Bussola cannot</h3>
+            <ul><li>Restart a service</li><li>Move money</li></ul>
           </div>
         </div>
-        <p class="soft" id="disclosure">Bussola is a young product: no SOC 2 report, no ISO certificate, no external penetration test yet. The code is public, so you can check every claim here. Found a hole? Write to <a href="mailto:security@usebussola.com">security@usebussola.com</a> before you publish it; we aim to answer within three working days. Please do not run scanners against the hosted service or test on data that is not yours.</p>
+        <p class="soft" id="disclosure">Found a security hole? Write to <a href="mailto:security@usebussola.com">security@usebussola.com</a> first, and please do not scan the hosted service.</p>
       </section>
 
       <section id="pricing">
@@ -217,13 +189,13 @@
           </table>
         </div>
         <p class="pills"><a class="pill" href="https://usebussola.app">Start free</a></p>
-        <p class="soft" style="margin-top: 1rem">Prices exclude VAT. Payment runs through Stripe Checkout.</p>
+        <p class="soft" style="margin-top: 1rem">Prices exclude VAT.</p>
       </section>
 
       <section id="self-host" class="band split">
         <div>
           <h2>Or keep all of it at home</h2>
-          <p class="lead">The whole application is on GitHub under the MIT licence, with nothing held back. It starts without a database server: Postgres runs inside the app until you point it at your own.</p>
+          <p class="lead">The same app, free under the MIT licence.</p>
           <p class="pills"><a class="pill ghost" href="https://github.com/Malango-Tech/bussola">Read the code</a></p>
         </div>
 <pre><code>git clone https://github.com/Malango-Tech/bussola
@@ -232,20 +204,17 @@ npm install
 cp .env.example .env.local
 npm run dev
 
-# or with Docker
+# or
 docker build -t bussola .
 docker run -p 3000:3000 -v bussola-data:/app/data bussola</code></pre>
       </section>
 
       <section>
-        <h2 style="margin-bottom: 2.5rem">Before you decide</h2>
-        <details><summary>Is the hosted version the same code?</summary><p>Yes. One codebase, one setting. Self-hosted leaves billing and limits switched off; hosted turns them on.</p></details>
-        <details><summary>How is the free plan limited?</summary><p>By size, not by time. One dashboard with four widgets, every source, no card and no countdown.</p></details>
-        <details><summary>What happens if I downgrade?</summary><p>Nothing is deleted. Limits only apply when you add something, so everything you already have stays.</p></details>
-        <details><summary>Do I need to connect something to try it?</summary><p>No. Until a source is connected, its widgets show sample data and say so.</p></details>
-        <details><summary>What does 12 months of history mean?</summary><p>The worker keeps one sample per connection per hour and prunes it to your plan. A chart can only go back as far as you have been connected.</p></details>
-        <details><summary>How do I cancel?</summary><p>In the billing portal, which Stripe runs. Your plan stays active until the end of the period you paid for.</p></details>
-        <details><summary>Which sources come next?</summary><p>GitHub, GitLab, Linear, Notion, Polar and Attio are on the list. A connector is one catalog entry, one fetch module and its widgets, so a pull request is a good way to move one up.</p></details>
+        <h2 style="margin-bottom: 2.5rem">Questions</h2>
+        <details><summary>Is the free plan limited in time?</summary><p>No, only in size.</p></details>
+        <details><summary>What happens if I downgrade?</summary><p>Nothing is deleted. You just cannot add more.</p></details>
+        <details><summary>Can I try it without connecting anything?</summary><p>Yes, with sample data.</p></details>
+        <details><summary>Which sources come next?</summary><p>GitHub, GitLab, Linear, Notion, Polar and Attio.</p></details>
       </section>
     </main>
     <footer>

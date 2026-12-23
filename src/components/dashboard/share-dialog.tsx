@@ -70,13 +70,13 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
   const active = listing?.shares?.filter((share) => !share.revokedAt) ?? [];
 
   return (
-    <Modal onClose={onClose} title={`Share “${dashboardName}”`} description="Anyone with the link sees these widgets, read-only and without an account." className="max-w-lg">
+    <Modal onClose={onClose} title={`Share “${dashboardName}”`} className="max-w-lg">
       {!canShare ? (
         <p className="rounded-panel bg-muted p-4">
-          Read-only links are not part of the {listing?.planName || "current"} plan. Upgrade to Team to send a live view instead of a screenshot.
+          Share links need the Team plan.
         </p>
       ) : !canManage ? (
-        <p className="text-muted-foreground">Only admins can create or revoke links. Ask one if this dashboard needs a change.</p>
+        <p className="text-muted-foreground">Only admins can create or revoke links.</p>
       ) : (
         <>
           {freshLink ? <CopyField once label="New share link" value={freshLink} /> : null}
@@ -93,10 +93,8 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
           </div>
           <label className="flex items-center justify-between gap-3">
             <span>
-              <span className="font-medium">White-label</span>
-              <span className="block text-xs text-muted-foreground">
-                {listing?.canWhiteLabel ? "Hide Bussola branding on the shared page." : "Team plan and self-hosted only."}
-              </span>
+              <span className="font-medium">Hide Bussola branding</span>
+              {listing && !listing.canWhiteLabel ? <span className="block text-xs text-muted-foreground">Team plan only</span> : null}
             </span>
             <Switch checked={whiteLabel} disabled={!listing?.canWhiteLabel} onCheckedChange={setWhiteLabel} />
           </label>
@@ -122,7 +120,7 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
             );
           })}
         </ul>
-      ) : <p className="text-muted-foreground">No live links for this dashboard.</p>}
+      ) : null}
     </Modal>
   );
 }

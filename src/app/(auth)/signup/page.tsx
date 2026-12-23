@@ -17,7 +17,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   return (
     <AuthShell
       title={isCloud ? "Create your workspace" : "Set up this Bussola"}
-      description={isCloud ? undefined : "The first account owns this installation. Nobody else can sign up after it."}
+      description={isCloud ? undefined : "The first account owns this installation."}
     >
       <AuthForm mode="signup" submitLabel="Create account" other={isCloud} next={next} />
     </AuthShell>

@@ -107,23 +107,19 @@ export function AlertsManager({ initialRules, initialChannels, initialEvents, co
     <div className="space-y-10">
       <PageHeader
         title="Alerts"
-        description="Hear about it when a number crosses your line."
         actions={fresh ? <Button variant="outline" onClick={() => void acknowledgeAll()}><CheckIcon aria-hidden />Acknowledge {fresh}</Button> : null}
       />
 
       {available ? null : (
-        <p className="panel p-4 text-sm">
-          Alerts are not part of the {planName} plan. Solo adds email, Team adds Slack and Discord, and self-hosted has all three.
-        </p>
+        <p className="panel p-4 text-sm">Alerts are not part of the {planName} plan.</p>
       )}
 
       <Section
         title="Rules"
-        description="One number on one source, and the line it must not cross."
         actions={alertable.length ? <Button size="sm" onClick={() => setForm("rule")}><PlusIcon aria-hidden />New rule</Button> : null}
       >
         {!alertable.length ? (
-          <EmptyState title="No sources to watch yet" description="Connect a source and its numbers become available here." action={<Link href="/connections" className={pill()}>Go to Connections</Link>} />
+          <EmptyState title="No sources yet" action={<Link href="/connections" className={pill()}>Connect a source</Link>} />
         ) : !rules.length ? (
           <p className="panel p-6 text-center text-sm text-muted-foreground">No rules yet.</p>
         ) : (
@@ -145,7 +141,7 @@ export function AlertsManager({ initialRules, initialChannels, initialEvents, co
                     </p>
                   </div>
                   <Badge tone={!rule.lastState ? "neutral" : breached ? "error" : "ok"}>
-                    {!rule.lastState ? "Not evaluated yet" : `${breached ? "Breached" : "OK"}${rule.lastValue ? ` at ${rule.lastValue}` : ""}`}
+                    {!rule.lastState ? "No data yet" : `${breached ? "Breached" : "OK"}${rule.lastValue ? ` at ${rule.lastValue}` : ""}`}
                   </Badge>
                   <div className="flex items-center gap-1">
                     <Switch checked={rule.enabled} aria-label={`Rule enabled: ${name}`} onCheckedChange={(enabled) => void patchRule(rule.id, { enabled })} />
@@ -163,7 +159,6 @@ export function AlertsManager({ initialRules, initialChannels, initialEvents, co
 
       <Section
         title="Channels"
-        description="Where alerts go. Without one, a rule still records below."
         actions={available && canManage ? <Button size="sm" onClick={() => setForm("channel")}><PlusIcon aria-hidden />Add channel</Button> : null}
       >
         {available && !canManage ? <PermissionHint permission="manageChannels">add, test or remove a channel</PermissionHint> : null}
@@ -192,8 +187,8 @@ export function AlertsManager({ initialRules, initialChannels, initialEvents, co
         )}
       </Section>
 
-      <Section title="History" description="Every time a rule changed its mind, whether or not a channel took it.">
-        {!events.length ? <p className="panel p-6 text-center text-sm text-muted-foreground">Nothing has fired.</p> : (
+      <Section title="History">
+        {!events.length ? <p className="panel p-6 text-center text-sm text-muted-foreground">No alerts yet.</p> : (
           <ul className="rows">
             {events.map((event) => (
               <li key={event.id} className="flex items-center gap-3 px-4 py-3 text-sm">

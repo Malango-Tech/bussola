@@ -17,12 +17,12 @@ export default async function SharedDashboardPage({ params }: PageProps<"/share/
   // Before the lookup, so a flood costs a map read and not a query. A malformed
   // token gets no bucket; it ends at the same dead link below.
   if (looksLikeToken(token) && !rateLimit(`share-page:${hashToken(token)}`, LIMITS.sharePage).ok) {
-    return <AuthShell title="Too many requests" description="This link is being opened faster than it can be served. Try again in a moment." />;
+    return <AuthShell title="Too many requests" description="Try again in a moment." />;
   }
 
   const share = await resolveShare(token);
   if (!share) {
-    return <AuthShell title="This link is no longer active" description="It was revoked or has expired. Ask whoever shared it for a new one." />;
+    return <AuthShell title="This link is no longer active" />;
   }
 
   const widgets = (await share.repos.widgets.listFor(share.dashboardId)).map(toCanvasWidget);

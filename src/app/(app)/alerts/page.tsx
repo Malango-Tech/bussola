@@ -26,8 +26,8 @@ export default async function AlertsPage() {
         id, state, message, connectionLabel, provider, acknowledgedAt, createdAt,
       }))}
       connections={connections.map(({ id, provider, label }) => ({ id, provider, label }))}
-      metrics={METRICS.map(({ key, provider, label, description, defaultComparator, defaultThreshold }) => ({
-        key, provider, label, description, defaultComparator, defaultThreshold,
+      metrics={METRICS.map(({ key, provider, label, defaultComparator, defaultThreshold }) => ({
+        key, provider, label, defaultComparator, defaultThreshold,
       }))}
       allowedChannels={entitlements.features.alertChannels}
       planName={entitlements.planName}

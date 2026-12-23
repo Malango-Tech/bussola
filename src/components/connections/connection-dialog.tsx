@@ -54,7 +54,7 @@ export function ConnectionDialog({ provider, connection, suggestedLabel, onClose
   }
 
   return (
-    <Modal onClose={onClose} title={connection ? `Update ${entry.name}` : `Connect ${entry.name}`} description={entry.tagline}>
+    <Modal onClose={onClose} title={connection ? `Update ${entry.name}` : `Connect ${entry.name}`}>
       <form onSubmit={save} noValidate className="space-y-4">
         {entry.sunsetNote ? <p className="text-warning">{entry.sunsetNote}</p> : null}
         <Field id="connection-label" label="Name">
@@ -66,11 +66,11 @@ export function ConnectionDialog({ provider, connection, suggestedLabel, onClose
           hint={
             <>
               {entry.hint}{" "}
-              {entry.docsUrl ? <a href={entry.docsUrl} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">Get one at {entry.name}<span className="sr-only"> (opens in a new tab)</span></a> : null}
+              {entry.docsUrl ? <a href={entry.docsUrl} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">Get one<span className="sr-only"> (opens in a new tab)</span></a> : null}
             </>
           }
         >
-          <Input id="connection-api-key" type="password" autoFocus placeholder={connection ? "A new token replaces the stored one" : undefined} {...field("apiKey")} />
+          <Input id="connection-api-key" type="password" autoFocus {...field("apiKey")} />
         </Field>
         {entry.fields.includes("orgSlug") ? (
           <Field id="connection-org-slug" label={entry.orgSlugLabel || "Organization"}><Input id="connection-org-slug" {...field("orgSlug")} /></Field>

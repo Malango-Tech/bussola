@@ -58,7 +58,6 @@ export function WidgetSettingsDialog({ widget, connections, onClose, onSave }: {
     <Modal
       onClose={onClose}
       title={`${def?.name ?? "Widget"} settings`}
-      description={def?.description}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -66,7 +65,7 @@ export function WidgetSettingsDialog({ widget, connections, onClose, onSave }: {
         </>
       }
     >
-      <Field id="widget-title" label="Title" hint="Leave empty to use the default name.">
+      <Field id="widget-title" label="Title">
         <Input id="widget-title" value={title} placeholder={def?.name} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
       </Field>
 
@@ -102,14 +101,11 @@ export function WidgetSettingsDialog({ widget, connections, onClose, onSave }: {
               </label>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {connections.length === 0 ? "Nothing connected yet." : sources.length === 0 ? "No sources selected, so this block will be empty." : "A shared link shows only what is selected here."}
-          </p>
         </fieldset>
       ) : null}
 
       {options.includes("scope") ? (
-        <Field id="widget-scope" label="Show only" hint={scopes.length ? undefined : "Fills in once the source has synced."}>
+        <Field id="widget-scope" label="Show only">
           <Select id="widget-scope" value={scope ?? ""} disabled={!scopes.length} onChange={(e) => change({ scope: e.target.value || undefined })}>
             <option value="">Everything</option>
             {scopes.map((value) => <option key={value} value={value}>{value}</option>)}
@@ -129,7 +125,7 @@ export function WidgetSettingsDialog({ widget, connections, onClose, onSave }: {
       {options.includes("range") ? (
         <Field id="widget-range" label="Time range">
           <Select id="widget-range" value={config.rangeDays ?? 0} onChange={(e) => change({ rangeDays: Number(e.target.value) || undefined })}>
-            <option value={0}>Everything the source reports</option>
+            <option value={0}>Everything</option>
             {RANGE_CHOICES.map((n) => <option key={n} value={n}>Last {n} days</option>)}
           </Select>
         </Field>

@@ -168,7 +168,7 @@ function load(key: Key): Promise<void> {
         error:
           error instanceof ServerMessage
             ? error.message
-            : "Couldn’t load this widget. Try reconnecting the source.",
+            : "Couldn’t load this widget.",
         loading: false,
       });
     } finally {

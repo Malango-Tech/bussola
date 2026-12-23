@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { CaretDownIcon, CheckIcon, PencilSimpleIcon, PlusIcon, ShareNetworkIcon, StarIcon, TextTIcon } from "@phosphor-icons/react";
 import { DashboardNameDialog } from "@/app/(app)/dashboards/name-dialog";
 import { starDashboardAction } from "@/app/(app)/dashboards/actions";
-import { api, plural } from "@/components/api-client";
+import { api } from "@/components/api-client";
 import { WidgetFrame } from "@/components/dashboard/widget-frame";
 import { WidgetGrid } from "@/components/dashboard/widget-grid";
 import type { WidgetPatch } from "@/components/dashboard/widget-settings-dialog";
@@ -45,7 +45,6 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
   const url = `/api/dashboards/${dashboard.id}/widgets`;
   const [widgets, setWidgets] = useState(initialWidgets);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<"add" | "share" | "rename" | null>(startAdding ? "add" : null);
   const [configuring, setConfiguring] = useState<string | null>(null);
   const [starring, startStar] = useTransition();
@@ -71,9 +70,7 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
     const layouts = layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
     const byId = new Map(layouts.map((item) => [item.i, item]));
     setWidgets((prev) => prev.map((w) => ({ ...w, layout: byId.get(w.id) ?? w.layout })));
-    setSaving(true);
     await api(url, { method: "PUT", body: { layouts }, fail: "Could not save the layout" });
-    setSaving(false);
   }
 
   async function configure(widgetId: string, patch: WidgetPatch) {
@@ -131,7 +128,6 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
             <MenuItem onClick={() => setOpen("rename")}><TextTIcon aria-hidden />Rename this dashboard</MenuItem>
           </Menu>
         }
-        description={editing ? (saving ? "Saving…" : <><span className="max-lg:hidden">Drag to move, pull a corner to resize. </span>Changes save by themselves.</>) : plural(widgets.length, "widget")}
         actions={
           <>
             <IconButton label={dashboard.starred ? "Unstar dashboard" : "Star dashboard"} aria-pressed={dashboard.starred} disabled={starring} onClick={toggleStar}>
@@ -157,9 +153,8 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
         ) : <WidgetGrid widgets={widgets}>{frame}</WidgetGrid>
       ) : (
         <EmptyState
-          title="Nothing on this canvas yet"
-          description="Pick a widget and it lands here, ready to drag into place."
-          action={<Button onClick={() => setOpen("add")}>Choose a widget</Button>}
+          title="No widgets yet"
+          action={<Button onClick={() => setOpen("add")}>Add widget</Button>}
         />
       )}
 

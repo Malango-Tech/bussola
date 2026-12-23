@@ -9,7 +9,6 @@ export type MetricOption = {
   key: string;
   provider: Provider;
   label: string;
-  description: string;
   defaultComparator: "above" | "below";
   defaultThreshold: number;
 };

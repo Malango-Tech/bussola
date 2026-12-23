@@ -37,8 +37,7 @@ export default async function DashboardsPage() {
         </ul>
       ) : (
         <EmptyState
-          title="Start with a blank canvas"
-          description="Deploys, errors, revenue and cash, arranged the way you look at them."
+          title="No dashboards yet"
           action={<CreateDashboard />}
         />
       )}

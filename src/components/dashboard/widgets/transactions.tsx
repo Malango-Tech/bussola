@@ -74,7 +74,7 @@ export function Transactions({ connectionId, limit = 25 }: { connectionId?: stri
 
   if (!rows) {
     return failed
-      ? <Message title="Couldn’t load transactions. Try reconnecting Qonto." fix="Check Connections" />
+      ? <Message title="Couldn’t load transactions." fix="Check Connections" />
       : <Loading label="Loading transactions" />;
   }
   if (rows.length === 0) return <Message title="No recent transactions." />;
@@ -98,7 +98,7 @@ export function Transactions({ connectionId, limit = 25 }: { connectionId?: stri
         )],
       ]}
     >
-      <p ref={end} className="py-2 text-center text-xs text-muted-foreground">{cursor ? "Loading more…" : "End of list"}</p>
+      <p ref={end} className="py-2 text-center text-xs text-muted-foreground">{cursor ? "Loading more…" : null}</p>
     </DataTable>
   );
 }

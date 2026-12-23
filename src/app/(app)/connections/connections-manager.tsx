@@ -71,25 +71,27 @@ export function ConnectionsManager({ connections, liveProviders, comingSoon, wid
 
   return (
     <div className="space-y-10">
-      <PageHeader title="Connections" description="Tokens are encrypted before they are stored, and never sent back to a browser." />
-      {canManage ? null : <PermissionHint permission="manageConnections" id={HINT_ID}>connect, replace or remove a source. You can still refresh and test the ones already here</PermissionHint>}
+      <PageHeader title="Connections" />
+      {canManage ? null : <PermissionHint permission="manageConnections" id={HINT_ID}>connect or change a source</PermissionHint>}
 
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[...liveProviders]
           .sort((a, b) => Number(connections.some((c) => c.provider === b)) - Number(connections.some((c) => c.provider === a)))
           .map((provider) => {
-            const { name, tagline, sunsetNote } = PROVIDER_CATALOG[provider];
+            const { name, sunsetNote } = PROVIDER_CATALOG[provider];
             const mine = connections.filter((c) => c.provider === provider);
             return (
               <li key={provider} className="panel flex flex-col gap-4 p-5">
-                <div className="flex items-start gap-3">
-                  <SourceIcon provider={provider} className="mt-0.5 size-6" decorative />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-medium">{name}</h2>
-                    <p className="text-sm text-pretty text-muted-foreground">{tagline}</p>
-                    {sunsetNote ? <p className="mt-1 text-sm text-pretty text-warning">{sunsetNote}</p> : null}
-                  </div>
+                <div className="flex items-center gap-3">
+                  <SourceIcon provider={provider} className="size-6" decorative />
+                  <h2 className="min-w-0 flex-1 font-medium">{name}</h2>
+                  {mine.length === 0 ? (
+                    <Button size="sm" disabled={!canManage} aria-describedby={canManage ? undefined : HINT_ID} onClick={() => setDialog({ provider })}>Connect</Button>
+                  ) : canManage ? (
+                    <Button size="sm" variant="outline" onClick={() => setDialog({ provider })}>Add account</Button>
+                  ) : null}
                 </div>
+                {sunsetNote ? <p className="text-sm text-pretty text-warning">{sunsetNote}</p> : null}
                 {mine.map((connection) => {
                   const health = connectionHealth(connection);
                   const label = named(connection, name);
@@ -102,7 +104,7 @@ export function ConnectionsManager({ connections, liveProviders, comingSoon, wid
                       </div>
                       {connection.lastError ? (
                         <p className={cn("text-xs text-muted-foreground", !connection.syncEnabled && "text-destructive")}>
-                          {connection.lastError}{connection.syncEnabled ? null : " Save new credentials to resume syncing."}
+                          {connection.lastError}{connection.syncEnabled ? null : " Enter new credentials."}
                         </p>
                       ) : null}
                       <div className="flex items-center">
@@ -119,13 +121,6 @@ export function ConnectionsManager({ connections, liveProviders, comingSoon, wid
                     </div>
                   );
                 })}
-                <div className="mt-auto">
-                  {mine.length === 0 ? (
-                    <Button size="sm" disabled={!canManage} aria-describedby={canManage ? undefined : HINT_ID} onClick={() => setDialog({ provider })}>Connect</Button>
-                  ) : canManage ? (
-                    <Button size="sm" variant="outline" onClick={() => setDialog({ provider })}>Add another account</Button>
-                  ) : null}
-                </div>
               </li>
             );
           })}

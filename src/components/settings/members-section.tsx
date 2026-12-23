@@ -47,7 +47,7 @@ export function MembersSection() {
     if (error) return void toast.error(error.message || "Could not send the invitation");
     setEmail("");
     setFreshLink(made?.id ? inviteLink(made.id) : null);
-    toast.success(data?.emailConfigured ? "Invitation sent" : "Invitation created. Copy the link below.");
+    toast.success(data?.emailConfigured ? "Invitation sent" : "Invitation created");
     await reload();
   }
 
@@ -65,7 +65,7 @@ export function MembersSection() {
   }
 
   if (data === undefined) return <Loading label="Loading members" />;
-  if (!data?.members || !data.seats) return <p role="alert">Could not load members. Reload the page to try again.</p>;
+  if (!data?.members || !data.seats) return <p role="alert">Could not load members.</p>;
 
   const { used, included } = data.seats;
   const full = included !== null && used >= included;
@@ -77,13 +77,13 @@ export function MembersSection() {
 
   return (
     <div className="space-y-10">
-      <Section title="Members" description={included === null ? `${used} in this organization` : `${used} of ${included} seats used on ${data.planName}`}>
+      <Section title="Members" description={included === null ? undefined : `${used} of ${included} seats`}>
         <ul className="rows text-sm">
           {data.members.map((member) => (
             <li key={member.id} className="flex min-h-14 items-center gap-3 py-2.5 pr-2 pl-4">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium"><span>{member.name || member.email}</span>{member.isYou ? " (you)" : ""}</p>
-                <p className="truncate text-xs text-muted-foreground">{member.name ? `${member.email}, joined` : "Joined"} {fullDate(member.joinedAt)}</p>
+                <p className="truncate text-xs text-muted-foreground">{member.name ? member.email : `Joined ${fullDate(member.joinedAt)}`}</p>
               </div>
               <Badge className="capitalize">{member.role}</Badge>
               {canRemove(member) ? <IconButton label={`Remove ${member.email}`} onClick={() => void remove(member.id)}><TrashIcon aria-hidden /></IconButton> : null}
@@ -94,7 +94,7 @@ export function MembersSection() {
       </Section>
 
       {canManage ? (
-        <Section title="Invite someone" description={full ? `Every seat on ${data.planName} is in use. Add a seat to invite more people.` : "They join once they accept the link."}>
+        <Section title="Invite someone" description={full ? "Every seat is in use." : undefined}>
           <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
             <Field id="invite-email" label="Email" className="min-w-52 flex-1">
               <Input id="invite-email" type="email" required value={email} placeholder="teammate@yourcompany.com" onChange={(e) => setEmail(e.target.value)} />
@@ -108,14 +108,14 @@ export function MembersSection() {
             <Button type="submit" disabled={inviting || full}>{inviting ? "Sending…" : "Invite"}</Button>
           </form>
           {data.emailConfigured ? null : (
-            <p className="text-sm text-muted-foreground">No mail provider is configured, so copy the link and send it yourself. {data.emailSetupHint}</p>
+            <p className="text-sm text-muted-foreground">{data.emailSetupHint}</p>
           )}
           {freshLink ? <CopyField label="Invitation link" value={freshLink} /> : null}
         </Section>
       ) : null}
 
       {data.invitations?.length ? (
-        <Section title="Pending invitations" description="Each holds a seat until it is accepted or revoked.">
+        <Section title="Pending invitations">
           <ul className="rows text-sm">
             {data.invitations.map((invitation) => (
               <li key={invitation.id} className="flex items-center gap-1 py-2.5 pr-2 pl-4">

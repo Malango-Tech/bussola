@@ -11,7 +11,7 @@ import { encryptionConfigured } from "@/lib/crypto/vault";
 
 const NOTICE: Record<string, string> = {
   success: "Payment received. Your plan updates within a minute.",
-  cancelled: "Checkout cancelled. Nothing was charged.",
+  cancelled: "Checkout cancelled.",
 };
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -38,11 +38,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <div className="space-y-10">
           <Appearance />
           <PasswordForm />
-          <Section title="Encryption" description="Credentials are encrypted with AES-256-GCM before they are stored.">
+          <Section title="Encryption">
             <p className="panel p-4 text-sm text-muted-foreground">
               {encryptionConfigured()
-                ? "This installation uses the key in BUSSOLA_ENCRYPTION_KEY. Back it up apart from the database: without it, stored credentials cannot be read."
-                : "This installation uses a key it generated in its data directory. Back it up with the database, or set BUSSOLA_ENCRYPTION_KEY: without the key, stored credentials cannot be read."}
+                ? "Back up BUSSOLA_ENCRYPTION_KEY. Without it, stored credentials cannot be read."
+                : "Back up the data directory. Without the key in it, stored credentials cannot be read."}
             </p>
           </Section>
         </div>

@@ -26,7 +26,7 @@ export function SeriesChart({ points, label, kind = "area", max, color = 1, clas
   const [active, setActive] = useState<number | null>(null);
   const bars = kind === "bars";
   if (points.length < (bars ? 1 : 2)) {
-    return <p className="text-sm text-muted-foreground">Not enough history to chart yet.</p>;
+    return <p className="text-sm text-muted-foreground">Not enough history yet.</p>;
   }
 
   const values = points.map((point) => point.value);
@@ -104,7 +104,7 @@ const percent = (value: number) => `${value.toFixed(value % 1 === 0 ? 0 : 1)}%`;
 /** How a whole splits up. The list beside the ring carries every figure. */
 export function DonutChart({ items, label }: { items: Share[]; label: string }) {
   const total = items.reduce((sum, item) => sum + Math.max(item.value, 0), 0);
-  if (total <= 0) return <p className="text-sm text-muted-foreground">No positive values to chart.</p>;
+  if (total <= 0) return <p className="text-sm text-muted-foreground">Nothing to chart.</p>;
 
   // Colour follows the entry, and past the palette everything is neutral.
   const color = (index: number) => (index < 5 ? `var(--chart-${index + 1})` : "var(--muted-foreground)");

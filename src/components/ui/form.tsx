@@ -49,7 +49,7 @@ export async function copyText(value: string) {
     await navigator.clipboard.writeText(value);
     toast.success("Copied");
   } catch {
-    toast.error("Could not copy — select and copy manually");
+    toast.error("Could not copy");
   }
 }
 
@@ -57,7 +57,7 @@ export async function copyText(value: string) {
 export function CopyField({ label, value, once }: { label: string; value: string; once?: boolean }) {
   return (
     <div className={cn("space-y-2", once && "rounded-panel bg-success/10 p-4")}>
-      {once ? <p role="status" className="font-medium">Copy this now. It is not shown again.</p> : null}
+      {once ? <p role="status" className="font-medium">Shown only once.</p> : null}
       <div className="flex gap-2">
         <Input readOnly aria-label={label} value={value} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
         <Button variant="outline" onClick={() => void copyText(value)}>Copy</Button>

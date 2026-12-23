@@ -15,7 +15,6 @@ const METRICS: MetricOption[] = [
     key: "vercel.failedProjects",
     provider: "vercel",
     label: "Failed projects",
-    description: "Projects whose latest deploy failed",
     defaultComparator: "above",
     defaultThreshold: 0,
   },

@@ -29,8 +29,7 @@ export function Figure({ children, tone }: { children: ReactNode; tone?: Tone })
   );
 }
 
-export function Stat({ label, value, hint, trend, tone = "neutral" }: {
-  label: string;
+export function Stat({ value, hint, trend, tone = "neutral" }: {
   value: string;
   hint?: string;
   trend?: string;
@@ -38,10 +37,7 @@ export function Stat({ label, value, hint, trend, tone = "neutral" }: {
 }) {
   return (
     <div className="flex flex-1 flex-col justify-between gap-2">
-      <div className="min-w-0">
-        <Note>{label}</Note>
-        <Figure>{value}</Figure>
-      </div>
+      <Figure>{value}</Figure>
       <p className="flex justify-between gap-2 text-xs text-muted-foreground">
         <span className="truncate">{hint}</span>
         {trend ? <span className={cn("shrink-0 tabular-nums", TEXT[tone])}>{trend}</span> : null}
@@ -184,5 +180,5 @@ export function Message({ title, fix }: { title: string; fix?: string }) {
 export const sourceName = (provider?: string) => (provider && provider !== "multi" ? getSourceMeta(provider).title : "a source");
 
 export function ConnectPrompt({ provider }: { provider?: string }) {
-  return <Message title={`Connect ${sourceName(provider)} to see this widget.`} fix="Open Connections" />;
+  return <Message title={`${sourceName(provider)} is not connected.`} fix="Connect" />;
 }

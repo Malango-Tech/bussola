@@ -62,7 +62,7 @@ export function DashboardCard({ dashboard }: { dashboard: DashboardSummary }) {
         <Modal
           onClose={() => setConfirming(false)}
           title={`Delete “${name}”?`}
-          description="Its widgets and share links go with it. This cannot be undone."
+          description="This cannot be undone."
           footer={
             <>
               <Button variant="outline" onClick={() => setConfirming(false)}>Keep it</Button>

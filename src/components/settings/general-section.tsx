@@ -44,7 +44,7 @@ export function PasswordForm() {
   }
 
   return (
-    <Section title="Password" description="Changing it signs out every other device.">
+    <Section title="Password">
       <form onSubmit={submit} className="max-w-sm space-y-4">
         <Field id="current-password" label="Current password">
           <Input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrent(e.target.value)} />

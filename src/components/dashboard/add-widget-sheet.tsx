@@ -56,7 +56,7 @@ export function AddWidgetSheet({ connections, onClose, onAdd }: {
   }
 
   return (
-    <Modal sheet onClose={onClose} title="Add widget" description="Previews show sample data.">
+    <Modal sheet onClose={onClose} title="Add widget">
       <div className="sticky top-0 z-20 -mt-1 flex items-center gap-4 bg-popover pt-1 pb-3">
         <Input aria-label="Search widgets" placeholder="Search widgets" value={query} onChange={(e) => setQuery(e.target.value)} />
         <label className="flex shrink-0 items-center gap-2 text-sm">
@@ -65,7 +65,7 @@ export function AddWidgetSheet({ connections, onClose, onAdd }: {
         </label>
       </div>
 
-      {matches.length === 0 ? <p className="py-12 text-center text-muted-foreground">No widget matches. Try another word, or show all sources.</p> : null}
+      {matches.length === 0 ? <p className="py-12 text-center text-muted-foreground">No widget matches.</p> : null}
 
       {providers.map((provider) => (
         <section key={provider} className="space-y-3 pt-2 [content-visibility:auto]">
@@ -82,11 +82,8 @@ export function AddWidgetSheet({ connections, onClose, onAdd }: {
                 <div inert aria-hidden className="flex h-40 flex-col overflow-hidden [zoom:0.75] [&_*]:overflow-hidden">
                   <Preview type={def.type} provider={def.provider} />
                 </div>
-                <div className="mt-auto flex items-end gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{def.name}</p>
-                    <p className="text-xs text-pretty text-muted-foreground">{def.description}</p>
-                  </div>
+                <div className="mt-auto flex items-center gap-3">
+                  <p className="min-w-0 flex-1 truncate font-medium">{def.name}</p>
                   <Button size="sm" aria-label={`Add ${def.name}`} disabled={adding !== null} onClick={() => void add(def.type)}>
                     {adding === def.type ? "Adding…" : "Add"}
                   </Button>

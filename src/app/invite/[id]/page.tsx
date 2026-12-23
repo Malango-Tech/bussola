@@ -25,10 +25,10 @@ function Dead({ title, children }: { title: string; children: ReactNode }) {
 export default async function InvitePage({ params }: PageProps<"/invite/[id]">) {
   const { id } = await params;
   const invitation = await resolveInvitation(id);
-  if (!invitation) return <Dead title="This invitation could not be found">The link may be incomplete. Ask whoever invited you to send it again.</Dead>;
+  if (!invitation) return <Dead title="This invitation could not be found">Ask for a new link.</Dead>;
   const { email } = invitation;
   if (invitation.status !== "pending") {
-    return <Dead title="This invitation has already been used">It was sent to {email}. If that is you, sign in: you may already be a member.</Dead>;
+    return <Dead title="This invitation has already been used">It was sent to {email}.</Dead>;
   }
   if (invitation.expiresAt < new Date()) return <Dead title="This invitation has expired">It was sent to {email}. Ask for a new one.</Dead>;
 
@@ -39,13 +39,13 @@ export default async function InvitePage({ params }: PageProps<"/invite/[id]">) 
   const you = session.user.email;
   if (you.toLowerCase() !== email.toLowerCase()) {
     return (
-      <AuthShell title="This invitation is for someone else" description={`It was sent to ${email}, but you are signed in as ${you}. Log out and sign in with the invited address to accept it.`}>
+      <AuthShell title="This invitation is for someone else" description={`It was sent to ${email}. You are signed in as ${you}.`}>
         <Link href="/dashboards" className={pill({ variant: "outline", className: "w-full" })}>Back to your dashboards</Link>
       </AuthShell>
     );
   }
   return (
-    <AuthShell title={`Join ${invitation.organizationName}`} description={`${invitation.inviterName ?? "Someone"} invited you. You are signed in as ${you}.`}>
+    <AuthShell title={`Join ${invitation.organizationName}`} description={`You are signed in as ${you}.`}>
       <AcceptInvitation invitationId={id} organizationName={invitation.organizationName} />
     </AuthShell>
   );

@@ -59,8 +59,8 @@ export function RuleForm({ connections, metrics, channels, onCancel, onCreate }:
             {connections.map((c) => <option key={c.id} value={c.id}>{c.label} ({PROVIDER_CATALOG[c.provider].name})</option>)}
           </Select>
         </Field>
-        <Field id="rule-metric" label="Watch" hint={metric?.description}>
-          <Select id="rule-metric" aria-describedby="rule-metric-hint" value={form.metric} onChange={(e) => set(defaultsOf(available.find((m) => m.key === e.target.value)))}>
+        <Field id="rule-metric" label="Watch">
+          <Select id="rule-metric" value={form.metric} onChange={(e) => set(defaultsOf(available.find((m) => m.key === e.target.value)))}>
             {available.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </Select>
         </Field>
@@ -74,14 +74,14 @@ export function RuleForm({ connections, metrics, channels, onCancel, onCreate }:
             <Input id="rule-threshold" type="number" step="any" value={form.threshold} onChange={(e) => set({ threshold: e.target.value })} />
           </Field>
         </div>
-        <Field id="rule-cooldown" label="Don’t repeat within" hint="Recoveries are always sent immediately.">
+        <Field id="rule-cooldown" label="Don’t repeat within">
           <Select id="rule-cooldown" value={form.cooldownMinutes} onChange={(e) => set({ cooldownMinutes: Number(e.target.value) })}>
             {COOLDOWNS.map((n) => <option key={n} value={n}>{n < 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`}</option>)}
           </Select>
         </Field>
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium">Notify</legend>
-          {channels.length === 0 ? <p className="text-xs text-muted-foreground">No channels yet, so this rule will record here and nowhere else.</p> : null}
+          {channels.length === 0 ? <p className="text-xs text-muted-foreground">No channels yet.</p> : null}
           <div className="flex flex-wrap gap-2">
             {channels.map((channel) => {
               const on = form.channelIds.includes(channel.id);

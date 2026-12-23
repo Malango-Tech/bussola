@@ -48,16 +48,13 @@ export function McpSection() {
   }
 
   if (data === undefined) return <Loading label="Loading tokens" />;
-  if (!data?.tokens) return <p role="alert">Could not load tokens. Reload the page to try again.</p>;
+  if (!data?.tokens) return <p role="alert">Could not load tokens.</p>;
   const active = data.tokens.filter((token) => !token.revokedAt);
 
   return (
     <div className="space-y-10">
-      <Section title="MCP server" description="Point an assistant at Bussola and it can read every source and arrange your dashboards.">
-        <p className="panel p-4 text-sm text-muted-foreground">
-          It can read your synced data and create dashboards and widgets. It cannot see a credential or write to any connected product: no tool for either exists.
-        </p>
-        {data.canUseMcp ? null : <p className="text-sm">The MCP server is not part of the {data.planName} plan. Solo, Team and self-hosted include it.</p>}
+      <Section title="MCP server">
+        {data.canUseMcp ? null : <p className="text-sm">Not part of the {data.planName} plan.</p>}
         {freshToken ? (
           <div className="space-y-2">
             <CopyField once label="New token" value={freshToken} />

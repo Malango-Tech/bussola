@@ -32,7 +32,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Railway",
     tagline: "Deploy health, crashed services, CPU and memory, billing usage",
     fields: ["apiKey"],
-    hint: "An account token, or a project token from project settings — both work.",
+    hint: "An account or project token.",
     docsUrl: "https://railway.com/account/tokens",
   },
   vercel: {
@@ -40,7 +40,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Vercel",
     tagline: "Deploy status and history for every project",
     fields: ["apiKey", "orgSlug"],
-    hint: "An access token from your account settings. For a team account, add the team id too.",
+    hint: "An access token. Team accounts also need the team id.",
     docsUrl: "https://vercel.com/account/tokens",
     orgSlugLabel: "Team ID (optional)",
   },
@@ -49,7 +49,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Netlify",
     tagline: "Site publish status, build minutes, form submissions",
     fields: ["apiKey"],
-    hint: "A personal access token from your Netlify user settings.",
+    hint: "A personal access token.",
     docsUrl:
       "https://app.netlify.com/user/applications#personal-access-tokens",
   },
@@ -58,7 +58,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Supabase",
     tagline: "Project and service health, API traffic, security advisors",
     fields: ["apiKey"],
-    hint: "A personal access token starting with sbp_ — not a project anon or service key.",
+    hint: "A personal access token (sbp_…), not a project key.",
     docsUrl: "https://supabase.com/dashboard/account/tokens",
   },
   sentry: {
@@ -66,7 +66,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Sentry",
     tagline: "Unresolved issues, error volume, which projects are reporting",
     fields: ["apiKey", "orgSlug"],
-    hint: "An auth token with org:read and project:read. The organization is detected if you leave it blank.",
+    hint: "An auth token with org:read and project:read.",
     docsUrl: "https://sentry.io/settings/account/api/auth-tokens/",
     orgSlugLabel: "Organization slug (optional)",
   },
@@ -75,7 +75,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Stripe",
     tagline: "MRR, revenue, recent payments and payouts",
     fields: ["apiKey"],
-    hint: "A restricted key with read access to Charges, Subscriptions and Balance. Never your live secret key.",
+    hint: "A restricted key with read access to Charges, Subscriptions and Balance.",
     docsUrl: "https://dashboard.stripe.com/apikeys",
   },
   lemonsqueezy: {
@@ -83,7 +83,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Lemon Squeezy",
     tagline: "Recurring revenue, store revenue, recent orders",
     fields: ["apiKey"],
-    hint: "An API key from Settings → API in your Lemon Squeezy dashboard.",
+    hint: "An API key from Settings, API.",
     docsUrl: "https://app.lemonsqueezy.com/settings/api",
     sunsetNote:
       "Lemon Squeezy stops processing payments on March 31, 2027 and takes no new stores.",
@@ -93,7 +93,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Resend",
     tagline: "Delivery, open and click rates, broadcasts, domains",
     fields: ["apiKey"],
-    hint: "An API key from resend.com. Full access is needed for emails, metrics, broadcasts and contacts; a sending key still shows domains.",
+    hint: "A key with full access. A sending key only shows domains.",
     docsUrl: "https://resend.com/api-keys",
   },
   qonto: {
@@ -101,7 +101,7 @@ export const PROVIDER_CATALOG: Record<Provider, ProviderCatalogEntry> = {
     name: "Qonto",
     tagline: "Cash balance, liquidity, 30-day cashflow, transactions",
     fields: ["apiKey", "login", "secretKey"],
-    hint: "From Integrations → API key: paste login:secret as one value, or fill the two fields separately.",
+    hint: "From Integrations, API key.",
     docsUrl: "https://app.qonto.com/settings/integrations",
   },
 

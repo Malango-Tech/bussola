@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => console.error("[bussola] page error:", error), [error]);
   return (
-    <AuthShell title="Something broke on this page" description="The rest of Bussola still works. If this keeps happening, look for the reference in the logs.">
+    <AuthShell title="Something broke on this page">
       {error.digest ? <p className="font-mono text-xs text-muted-foreground">{error.digest}</p> : null}
       <Button className="w-full" onClick={reset}>Try again</Button>
     </AuthShell>

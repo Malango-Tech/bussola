@@ -59,7 +59,7 @@ describe("McpSection, as an admin", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create token" }));
 
     expect(await screen.findByLabelText("New token")).toHaveValue("bsk_fresh_secret");
-    expect(screen.getByRole("status")).toHaveTextContent(/not shown again/);
+    expect(screen.getByRole("status")).toHaveTextContent(/only once/);
     const post = fetch.mock.calls.findIndex(([, init]) => init?.method === "POST");
     expect(sentBody(fetch, post)).toEqual({ name: "Cursor", scope: "write" });
   });

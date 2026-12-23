@@ -86,7 +86,7 @@ describe("renderer registry", () => {
     const retired = "railway-uptime" as unknown as Exclude<WidgetType, "qonto-transactions">;
     render(<>{renderSnapshotWidget(retired, {})}</>);
     expect(
-      screen.getByText(/This widget is no longer available/),
+      screen.getByText(/This widget no longer exists/),
     ).toBeInTheDocument();
   });
 });
@@ -147,14 +147,14 @@ describe("the frame", () => {
     store.served.data = { ...railway(), _demo: false };
     store.error = "Provider rate limit hit";
     render(<WidgetBody type="railway-fleet" />);
-    expect(screen.getByText("Healthy services")).toBeInTheDocument();
+    expect(screen.getByText(/^\d\/\d$/)).toBeInTheDocument();
     expect(screen.getByText("Provider rate limit hit")).toBeInTheDocument();
   });
 
   it("asks for a connection when the source has none", () => {
     store.served.data = { needsConnection: true, provider: "railway", items: [] };
     render(<WidgetBody type="railway-fleet" />);
-    expect(screen.getByText("Connect Railway to see this widget.")).toBeInTheDocument();
+    expect(screen.getByText("Railway is not connected.")).toBeInTheDocument();
   });
 
   it("hides a snapshot whose sync was given up on behind a reconnect prompt", () => {
@@ -165,7 +165,7 @@ describe("the frame", () => {
     };
     render(<WidgetBody type="railway-fleet" />);
     expect(screen.getByText("Authentication failed")).toBeInTheDocument();
-    expect(screen.queryByText("Healthy services")).toBeNull();
+    expect(screen.queryByText(/^\d\/\d$/)).toBeNull();
   });
 
   it("labels stale data and still shows it", () => {
@@ -176,7 +176,7 @@ describe("the frame", () => {
     };
     render(<WidgetBody type="railway-fleet" />);
     expect(screen.getByText(/Last updated 1h ago/)).toBeInTheDocument();
-    expect(screen.getByText("Healthy services")).toBeInTheDocument();
+    expect(screen.getByText(/^\d\/\d$/)).toBeInTheDocument();
   });
 
   it("applies the widget's own config before drawing", () => {
