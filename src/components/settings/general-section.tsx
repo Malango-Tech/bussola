@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Section } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { authClient } from "@/lib/auth/client";
 
 const THEMES = ["system", "light", "dark"] as const;
@@ -54,6 +56,45 @@ export function PasswordForm() {
         </Field>
         <Button type="submit" disabled={saving}>{saving ? "Changing…" : "Change password"}</Button>
       </form>
+    </Section>
+  );
+}
+
+export function DeleteAccount() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setDeleting(true);
+    const { error } = await authClient.deleteUser({ password });
+    if (!error) {
+      router.push("/login");
+      return router.refresh();
+    }
+    setDeleting(false);
+    toast.error(error.message || "Could not delete the account");
+  }
+
+  return (
+    <Section title="Delete account">
+      <Button variant="destructive" onClick={() => setOpen(true)}>Delete account</Button>
+      {open ? (
+        <Modal
+          onClose={() => setOpen(false)}
+          title="Delete your account?"
+          description="Your dashboards, connections and history are deleted and your plan ends now. This cannot be undone."
+        >
+          <form onSubmit={submit} className="space-y-4">
+            <Field id="delete-password" label="Password">
+              <Input id="delete-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+            <Button type="submit" variant="destructive" className="w-full" disabled={deleting}>{deleting ? "Deleting…" : "Delete account"}</Button>
+          </form>
+        </Modal>
+      ) : null}
     </Section>
   );
 }

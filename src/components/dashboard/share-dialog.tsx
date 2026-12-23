@@ -57,7 +57,7 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
     if (!made?.token) return;
     setFreshLink(`${window.location.origin}/share/${made.token}`);
     setLabel("");
-    if (made.downgraded) toast("Link created with Bussola branding. White-label needs Team.");
+    if (made.downgraded) toast("Link created with Bussola branding. Your plan does not include white-label links.");
     await reload();
   }
 
@@ -73,7 +73,7 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
     <Modal onClose={onClose} title={`Share “${dashboardName}”`} className="max-w-lg">
       {!canShare ? (
         <p className="rounded-panel bg-muted p-4">
-          Share links need the Team plan.
+          Your plan does not include share links.
         </p>
       ) : !canManage ? (
         <p className="text-muted-foreground">Only admins can create or revoke links.</p>
@@ -94,7 +94,7 @@ export function ShareDialog({ dashboardId, dashboardName, canShare, onClose }: {
           <label className="flex items-center justify-between gap-3">
             <span>
               <span className="font-medium">Hide Bussola branding</span>
-              {listing && !listing.canWhiteLabel ? <span className="block text-xs text-muted-foreground">Team plan only</span> : null}
+              {listing && !listing.canWhiteLabel ? <span className="block text-xs text-muted-foreground">Not in your plan</span> : null}
             </span>
             <Switch checked={whiteLabel} disabled={!listing?.canWhiteLabel} onCheckedChange={setWhiteLabel} />
           </label>

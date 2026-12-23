@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = new Set(["/login", "/signup"]);
+const PUBLIC_PATHS = new Set(["/login", "/signup", "/reset"]);
 
 /** Paths under these prefixes carry their own credential and need no session. */
 const PUBLIC_PREFIXES = ["/invite/"];

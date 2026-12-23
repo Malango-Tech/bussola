@@ -17,6 +17,7 @@ import { EmptyState, PageHeader } from "@/components/layout/page";
 import { Button, IconButton } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import type { Provider } from "@/lib/providers";
+import { settle } from "@/lib/widgets/layout";
 import { getWidgetDefinition, type WidgetType } from "@/lib/widgets/registry";
 import type { CanvasWidgetDto } from "@/lib/widgets/serialize";
 import { refreshAllWidgets } from "@/lib/widgets/widget-data-store";
@@ -61,7 +62,8 @@ export function DashboardCanvas({ dashboard, dashboards, initialWidgets, connect
   async function add(widgetType: WidgetType) {
     const made = await api<{ widget: CanvasWidgetDto }>(url, { method: "POST", body: { widgetType }, fail: "Could not add the widget" });
     if (!made?.widget) return;
-    setWidgets((prev) => [...prev, made.widget!]);
+    // The server closed any holes before it chose the place.
+    setWidgets((prev) => [...settle(prev), made.widget!]);
     setEditing(true);
     toast.success(`Added ${getWidgetDefinition(widgetType)?.name}`);
   }

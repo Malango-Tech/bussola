@@ -96,7 +96,6 @@ describe("widget isolation", () => {
       widgetType: "railway-fleet",
       title: "Fleet",
       configJson: "{}",
-      layoutY: 0,
       layoutW: 3,
       layoutH: 2,
     });
@@ -113,7 +112,6 @@ describe("widget isolation", () => {
       widgetType: "railway-fleet",
       title: "Fleet",
       configJson: "{}",
-      layoutY: 0,
       layoutW: 3,
       layoutH: 2,
     });
@@ -136,7 +134,6 @@ describe("widget isolation", () => {
       widgetType: "railway-fleet",
       title: "Fleet",
       configJson: "{}",
-      layoutY: 0,
       layoutW: 3,
       layoutH: 2,
     });
@@ -157,7 +154,6 @@ describe("saveLayouts", () => {
           widgetType: "railway-fleet",
           title: `W${i}`,
           configJson: "{}",
-          layoutY: i * 2,
           layoutW: 3,
           layoutH: 2,
         }),
@@ -245,29 +241,22 @@ describe("saveLayouts", () => {
   });
 });
 
-describe("nextY", () => {
-  it("is the first free row below every widget", async () => {
-    const dash = await alice.dashboards.create("Stacked");
-    expect(await alice.widgets.nextY(dash.id)).toBe(0);
+describe("placing a new widget", () => {
+  it("fills the row, then closes a removed widget's hole and reuses it", async () => {
+    const dash = await alice.dashboards.create("Placed");
+    const add = async (layoutW: number, layoutH: number) =>
+      (await alice.widgets.add({ dashboardId: dash.id, widgetType: "railway-fleet", title: "W", configJson: "{}", layoutW, layoutH })).id;
+    const place = async (id: string) => {
+      const w = (await alice.widgets.get(dash.id, id))!;
+      return [w.layoutX, w.layoutY];
+    };
 
-    for (const [layoutY, layoutH] of [
-      [0, 2],
-      [4, 3],
-      [1, 1],
-    ]) {
-      await alice.widgets.add({
-        dashboardId: dash.id,
-        widgetType: "railway-fleet",
-        title: "W",
-        configJson: "{}",
-        layoutY,
-        layoutW: 3,
-        layoutH,
-      });
-    }
-    expect(await alice.widgets.nextY(dash.id)).toBe(7);
-    // Scoped like every other read.
-    expect(await bob.widgets.nextY(dash.id)).toBe(0);
+    const [a, b, wide, c] = [await add(3, 2), await add(6, 2), await add(12, 3), await add(3, 2)];
+    expect([await place(a), await place(b), await place(wide), await place(c)]).toEqual([[0, 0], [3, 0], [0, 2], [9, 0]]);
+
+    await Promise.all([a, b, c].map((id) => alice.widgets.remove(dash.id, id)));
+    expect(await place(await add(6, 2))).toEqual([0, 3]);
+    expect(await place(wide)).toEqual([0, 0]);
   });
 });
 

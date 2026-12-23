@@ -101,6 +101,8 @@ The same codebase runs in two modes, selected by `BUSSOLA_EDITION`.
 | Secrets | fall back to local dev values | `DATABASE_URL`, `BUSSOLA_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` + `BETTER_AUTH_URL` required |
 | Billing | none, everything unlocked | Stripe checkout, portal, webhook |
 
+Running the hosted edition: [docs/hosting.md](docs/hosting.md).
+
 This is not two builds. Every query against tenant-owned data goes through the
 organization-scoped repositories in `src/lib/db/tenant.ts`, in both editions —
 so the self-hosted path exercises the very isolation code that keeps hosted
@@ -118,7 +120,8 @@ values count as unset, so a copy of `.env.example` is a valid configuration.
 
 Logs are structured: one JSON object per line in production, a readable line
 in development (`BUSSOLA_LOG_FORMAT` overrides either), from `info` up unless
-`BUSSOLA_LOG_LEVEL` says otherwise.
+`BUSSOLA_LOG_LEVEL` says otherwise. `BUSSOLA_ERROR_WEBHOOK` posts errors to Slack
+or Discord.
 
 ## Auth
 
@@ -388,6 +391,9 @@ merely unused.
 | Share links | — | — | Unlimited, white-label |
 | Alerts | — | Email | Email · Slack · Discord |
 | MCP server | — | Yes | Yes, org-wide config |
+
+Team is defined but not offered yet, because extra seats cannot be bought: leave
+its price variables unset and nothing in the app mentions it.
 
 Connectors are never rationed: they are the reason to buy Bussola, so the
 plans differ on dashboards, widgets, seats and history instead. The trial is

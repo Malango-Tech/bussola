@@ -33,6 +33,7 @@ describe("anonymous requests", () => {
   it("lets the auth screens through", () => {
     expect(location(proxy(request("/login")))).toBeNull();
     expect(location(proxy(request("/signup")))).toBeNull();
+    expect(location(proxy(request("/reset?token=abc")))).toBeNull();
   });
 });
 

@@ -100,7 +100,6 @@ beforeAll(async () => {
         title: widget.type,
         configJson: "{}",
         connectionId: widget.connectionId,
-        layoutY: 0,
         layoutW: 4,
         layoutH: 3,
       });

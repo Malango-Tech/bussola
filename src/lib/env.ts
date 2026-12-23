@@ -120,6 +120,9 @@ const shape = {
     z.enum(["json", "pretty"], { error: "must be json or pretty" }).optional(),
   ),
 
+  /** Slack or Discord webhook that every logged error is posted to. */
+  BUSSOLA_ERROR_WEBHOOK: httpUrl(),
+
   // ─── Email ─────────────────────────────────────────────────────────────────
   BUSSOLA_EMAIL_FROM: text(),
   BUSSOLA_RESEND_API_KEY: text(),

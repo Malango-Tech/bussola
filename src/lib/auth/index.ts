@@ -12,7 +12,8 @@ import { isCloud, isSelfHosted } from "@/lib/edition";
 import { dataDir as configuredDataDir, env } from "@/lib/env";
 import { createId } from "@/lib/id";
 import { logger } from "@/lib/log";
-import { emailConfigured } from "@/lib/notify/email";
+import { emailConfigured, sendEmail } from "@/lib/notify/email";
+import { closeOrganizations } from "./leave";
 
 const log = logger("auth");
 
@@ -70,22 +71,29 @@ function secret(): string {
   return generated;
 }
 
+/** Where this install is reachable, if it has been told. */
+function publicUrl(): string | undefined {
+  return (env().BETTER_AUTH_URL ?? env().BUSSOLA_PUBLIC_URL)?.replace(/\/+$/, "");
+}
+
 /**
- * Where an invitation link points.
+ * Whether a forgotten password can be reset by email.
  *
- * `BETTER_AUTH_URL` is required in cloud and is the right answer there. A
- * self-hosted install may have neither it nor any way to know its own public
- * hostname from inside a request-less callback, so it falls back to localhost
- * — wrong for a server on a domain, but a wrong link someone can see and fix
- * beats a crash inside the invite flow.
+ * It needs a configured address as well as a mail provider. A link built from
+ * the request's Host header could be pointed at a stranger's server by whoever
+ * asks for the reset, and would hand them the token.
  */
-function inviteBaseUrl(): string {
-  const { BETTER_AUTH_URL, BUSSOLA_PUBLIC_URL } = env();
-  return (
-    BETTER_AUTH_URL ??
-    BUSSOLA_PUBLIC_URL ??
-    "http://localhost:3000"
-  ).replace(/\/+$/, "");
+export function passwordResetAvailable(): boolean {
+  return emailConfigured() && publicUrl() !== undefined;
+}
+
+/**
+ * Failures are logged, not thrown: the caller must not learn from the answer
+ * whether an address exists. The address itself stays out of the log.
+ */
+async function mail(what: string, to: string, subject: string, lines: string[]): Promise<void> {
+  const result = await sendEmail({ to, subject, text: lines.join("\n") });
+  if (!result.ok) log.warn(`${what} email not sent`, { reason: result.error });
 }
 
 /** A URL-safe organization slug derived from the account's email. */
@@ -121,7 +129,23 @@ async function build() {
       enabled: true,
       minPasswordLength: 8,
       requireEmailVerification: verifyEmail,
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      sendResetPassword: passwordResetAvailable()
+        ? async ({ user, token }: { user: { email: string }; token: string }) => {
+            // Not awaited: the wait would tell an existing address from an unknown one.
+            void mail("password reset", user.email, "Reset your Bussola password", [
+              `Choose a new password: ${publicUrl()}/reset?token=${token}`,
+              "",
+              "The link is valid for one hour. If you did not ask for it, you can ignore this email.",
+            ]);
+          }
+        : undefined,
     },
+
+    // A self-hosted install is deleted with its data directory. Removing its
+    // one account would instead open signup to whoever gets there first.
+    user: { deleteUser: { enabled: isCloud, beforeDelete: (user: { id: string }) => closeOrganizations(user.id) } },
 
     /*
      * Cloud with a mail provider proves an address before it can sign in.
@@ -134,6 +158,8 @@ async function build() {
     emailVerification: verifyEmail
       ? {
           sendOnSignUp: true,
+          // An expired link would otherwise lock the account for good.
+          sendOnSignIn: true,
           autoSignInAfterVerification: true,
           expiresIn: 60 * 60 * 24,
           async sendVerificationEmail({
@@ -143,23 +169,13 @@ async function build() {
             user: { email: string; name: string };
             url: string;
           }) {
-            const { sendEmail } = await import("@/lib/notify/email");
-            const result = await sendEmail({
-              to: user.email,
-              subject: "Confirm your email for Bussola",
-              text: [
-                `Hi ${user.name || "there"},`,
-                "",
-                `Confirm your email address to finish creating your Bussola account: ${url}`,
-                "",
-                "The link is valid for 24 hours. If you did not sign up, you can ignore this email.",
-              ].join("\n"),
-            });
-            if (!result.ok) {
-              // The address stays out of the log: the reason is what an
-              // operator can act on, and it is not worth a copy of PII.
-              log.warn("verification email not sent", { reason: result.error });
-            }
+            await mail("verification", user.email, "Confirm your email for Bussola", [
+              `Hi ${user.name || "there"},`,
+              "",
+              `Confirm your email address to finish creating your Bussola account: ${url}`,
+              "",
+              "The link is valid for 24 hours. If you did not sign up, you can ignore this email.",
+            ]);
           },
         }
       : undefined,
@@ -247,29 +263,17 @@ async function build() {
           organization: { name: string };
           inviter: { user: { name: string; email: string } };
         }) {
-          const { sendEmail } = await import("@/lib/notify/email");
-          const url = `${inviteBaseUrl()}/invite/${data.id}`;
-          const inviterName =
-            data.inviter.user.name || data.inviter.user.email;
-
-          const result = await sendEmail({
-            to: data.email,
-            subject: `${inviterName} invited you to ${data.organization.name} on Bussola`,
-            text: [
-              `${inviterName} has invited you to join ${data.organization.name} on Bussola.`,
-              "",
-              `Accept the invitation: ${url}`,
-              "",
-              "If you were not expecting this, you can ignore this email.",
-            ].join("\n"),
-          });
-
-          if (!result.ok) {
-            log.warn("invitation email not sent", {
-              invitationId: data.id,
-              reason: result.error,
-            });
-          }
+          // A self-hosted install that does not know its address gets a link
+          // someone can see is wrong and fix, rather than no invitation.
+          const url = `${publicUrl() ?? "http://localhost:3000"}/invite/${data.id}`;
+          const inviter = data.inviter.user.name || data.inviter.user.email;
+          await mail("invitation", data.email, `${inviter} invited you to ${data.organization.name} on Bussola`, [
+            `${inviter} has invited you to join ${data.organization.name} on Bussola.`,
+            "",
+            `Accept the invitation: ${url}`,
+            "",
+            "If you were not expecting this, you can ignore this email.",
+          ]);
         },
 
         /**
@@ -305,13 +309,15 @@ async function build() {
           const used = (members?.value ?? 0) + (pending?.value ?? 0);
           if (used >= entitlements.limits.seats) {
             throw new APIError("PAYMENT_REQUIRED", {
-              message: `Your ${entitlements.planName} plan includes ${entitlements.limits.seats} seats. Add a seat to invite more people.`,
+              message: `Your ${entitlements.planName} plan includes ${entitlements.limits.seats} ${entitlements.limits.seats === 1 ? "seat" : "seats"}.`,
             });
           }
         },
         // Self-hosted has exactly one organization; cloud lets an owner run
         // several (agency with multiple clients, say).
         allowUserToCreateOrganization: isCloud,
+        // Deleting the account does this, and cancels the plan on the way.
+        disableOrganizationDeletion: true,
         // An invitation is addressed to an email; only someone who has proven
         // they hold it may accept.
         requireEmailVerificationOnInvitation: verifyEmail,

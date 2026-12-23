@@ -104,7 +104,6 @@ export async function POST(request: Request, { params }: Params) {
       title: parsed.data.title || def.name,
       configJson: JSON.stringify(config),
       connectionId: connection.value,
-      layoutY: await repos.widgets.nextY(dashboardId),
       layoutW: def.defaultW,
       layoutH: def.defaultH,
     });

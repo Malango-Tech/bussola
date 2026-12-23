@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { billingEvents, subscriptions } from "@/lib/db/schema";
+import { billingEvents, organization, subscriptions } from "@/lib/db/schema";
 import { createId } from "@/lib/id";
 import { planForPriceId } from "./plans";
 
@@ -47,12 +47,17 @@ function customerId(subscription: Stripe.Subscription): string {
  * The organization is taken from the customer's metadata, which we set when
  * creating it — never from anything the caller supplies, so a forged webhook
  * body cannot move a subscription onto someone else's organization.
+ *
+ * Deleting an account cancels its plan, and Stripe reports that after the
+ * organization is gone. There is nothing left to update, so it is a no-op.
  */
 export async function applySubscription(
   subscription: Stripe.Subscription,
   organizationId: string,
 ): Promise<void> {
   const db = await getDb();
+  const [exists] = await db.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).limit(1);
+  if (!exists) return;
   const now = new Date();
 
   const values = {

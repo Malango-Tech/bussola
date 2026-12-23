@@ -12,6 +12,9 @@ import {
   organizationForStoredCustomer,
   releaseEvent,
 } from "@/lib/billing/subscription";
+import { logger } from "@/lib/log";
+
+const log = logger("billing");
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -128,7 +131,7 @@ export async function POST(request: Request) {
       }
     }
   } catch (error) {
-    console.error(`[billing] failed to apply ${event.type}:`, error);
+    log.error("could not apply a Stripe event", { type: event.type }, error);
     // 500 makes Stripe retry; the event id stays claimed, so release it first.
     await releaseEvent(event.id);
     return jsonError("Failed to process event", 500);

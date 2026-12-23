@@ -8,12 +8,14 @@ import { Field, Input } from "@/components/ui/form";
 import { signIn, signUp } from "@/lib/auth/client";
 
 /** Signing in and signing up. `next` is already validated as a path on this site. */
-export function AuthForm({ mode, submitLabel, other, next }: {
+export function AuthForm({ mode, submitLabel, other, next, canReset }: {
   mode: "login" | "signup";
   submitLabel: string;
   /** Whether the other screen is open to this visitor at all. */
   other: boolean;
   next: string | null;
+  /** Whether a reset link can be emailed. */
+  canReset?: boolean;
 }) {
   const router = useRouter();
   const [values, setValues] = useState({ name: "", email: "", password: "" });
@@ -39,6 +41,8 @@ export function AuthForm({ mode, submitLabel, other, next }: {
       : await signIn.email({ email, password });
     setPending(false);
 
+    // Trying to sign in sends the confirmation link again.
+    if (refused?.code === "EMAIL_NOT_VERIFIED") return setCheckInbox(true);
     if (refused) return setError(refused.message || "That did not work. Check your details and try again.");
     // An account without a session means the address has to be confirmed first.
     if (signup && !data?.token) return setCheckInbox(true);
@@ -47,7 +51,7 @@ export function AuthForm({ mode, submitLabel, other, next }: {
   }
 
   if (checkInbox) {
-    return <p role="status">We sent a confirmation link to <strong className="font-medium">{values.email}</strong>. Open it to finish creating your account.</p>;
+    return <p role="status">We sent a confirmation link to <strong className="font-medium">{values.email}</strong>. Open it to continue.</p>;
   }
 
   const query = next ? `?next=${encodeURIComponent(next)}` : "";
@@ -60,6 +64,7 @@ export function AuthForm({ mode, submitLabel, other, next }: {
       </Field>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "One moment…" : submitLabel}</Button>
+      {canReset ? <p className="text-center text-sm"><Link href="/reset" className="underline underline-offset-4">Forgot password?</Link></p> : null}
       {other ? (
         <p className="text-center text-sm text-muted-foreground">
           {signup ? "Already have an account?" : "No account yet?"}{" "}

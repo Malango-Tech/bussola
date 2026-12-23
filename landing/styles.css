@@ -151,7 +151,7 @@ main > .hero { padding-block: clamp(3.5rem, 9vw, 7rem) 0; animation: settle 1.8s
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.8rem 1.25rem 0.8rem 0; border-top: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: top; }
 tbody th { position: sticky; left: 0; background: var(--bg); color: var(--soft); }
-.plans { min-width: 46rem; }
+.plans { min-width: 36rem; }
 .plans thead :is(th, td) { padding-bottom: 1.5rem; border: 0; font-size: 1.125rem; }
 .plans thead b { display: block; font-size: 2.5rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
 .plans small { display: block; color: var(--soft); font-size: 0.9375rem; }
