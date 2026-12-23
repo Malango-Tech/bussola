@@ -102,9 +102,9 @@ const SOLO: Plan = {
     historyDays: 30,
   },
   features: {
-    sharing: false,
+    sharing: true,
     whiteLabelSharing: false,
-    alertChannels: ["email"],
+    alertChannels: ["email", "slack", "discord"],
     mcp: true,
     teamMcpConfig: false,
   },

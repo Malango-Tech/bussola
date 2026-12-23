@@ -1,4 +1,5 @@
 import { and, eq, isNull, or, gt, sql } from "drizzle-orm";
+import { entitlementsFor } from "@/lib/billing/entitlements";
 import { getDb } from "@/lib/db";
 import { dashboardShares, dashboards } from "@/lib/db/schema";
 import { forTenant, type TenantRepos } from "@/lib/db/tenant";
@@ -73,8 +74,13 @@ export async function resolveShare(
 
   if (!row) return null;
 
+  // Asked on every view, like alert channels: a lapsed plan pauses its links.
+  const { features } = await entitlementsFor(row.organizationId);
+  if (!features.sharing) return null;
+
   return {
     ...row,
+    whiteLabel: row.whiteLabel && features.whiteLabelSharing,
     repos: forTenant({
       organizationId: row.organizationId,
       userId: ANONYMOUS_VIEWER,
